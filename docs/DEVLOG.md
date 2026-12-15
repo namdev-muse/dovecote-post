@@ -1,5 +1,19 @@
 # Devlog — The Dovecote Post
 
+## v0.2.0 — M2 level craft: twelve routes (2026-12-16)
+
+The round grows to twelve routes in three acts — Dawn over the
+village, Market bells, The bell-tower round — with sawtooth pars
+(5,6,6,7 / 5,6,6,7 / 5,7,8,9) and a rest beat opening each act.
+Escalation is by composition, not bigger numbers: Wren joins in plum
+as a fourth bird, staggered starts turn head starts into timing
+problems, scrambled arrows punish loose-spam, broken onward wires
+force cross-lane detours through shared perches, and twin approach
+perches (route 9) deliver in parallel. Every par is certified by the
+exact solver — rewritten as A* after plain BFS layers OOM'd on
+4-bird routes — and random/greedy/same-flip/loose-spam/no-input bots
+fail all twelve routes.
+
 ## v0.1.0 — M1 core (2026-12-15)
 
 First light over the village. The Dovecote Post is a 3D pigeon-post
