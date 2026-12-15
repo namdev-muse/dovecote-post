@@ -27,7 +27,7 @@ matching-colour cote before the dawn bell runs out.
 - Deliver every letter within the turn budget; match par for rank S.
   `R` restages, `P` pauses, `M` mutes.
 
-Twelve routes ship in v0.2.0 across three acts — *Dawn over the
+Twelve routes ship in v0.3.0 across three acts — *Dawn over the
 village*, *Market bells* and *The bell-tower round* — with sawtooth
 solver-certified pars (5, 6, 6, 7 / 5, 6, 6, 7 / 5, 7, 8, 9 turns,
 budgets par + 3; a rest beat opens each act). Later routes add a
@@ -49,7 +49,15 @@ and unit-tested in the sim and bind later in the round.
   animated pigeons with coloured satchels, lane highlighting, feather
   bursts, chimney smoke, circling flock, Web Audio coos/flutters/bell
   and morning music. Custom parchment post-office UI with a wax-seal
-  Loose button.
+  Loose button. Feel pass (v0.3.0): junction arrows wind up, spring
+  with overshoot and settle with a brass tick; the flock crouches,
+  leaves perch by perch, banks and pitches along each arc with a
+  flap–glide–flare wingbeat, and lands with a squash, feather puff
+  and ring pulse; deliveries bounce the cote and kick its flag,
+  wrong cotes get a red pulse and a head-shake, and the dawn bell
+  tolls with a swinging bell and closing vignette over the last two
+  turns. The camera frames each route from its bounds and pushes in
+  while the flock is airborne; dawn light lifts as the round runs.
 - Bot gates: random (0/500 seeded per route), greedy-advance, greedy
   shortest-flip, same-flip-repeat, loose-spam and no-input bots all
   fail every route; the solver wins at par.

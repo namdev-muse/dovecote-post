@@ -1,6 +1,6 @@
 {
   "name": "dovecote-post",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The Dovecote Post \u2014 a 3D dawn-village pigeon-post routing puzzle. Flip the junction perches, loose the flock one hop at a time, and deliver every letter to its matching cote before the dawn bell.",
   "type": "module",
   "private": true,

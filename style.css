@@ -1,4 +1,4 @@
-/* The Dovecote Post v0.1.0 — parchment post-office UI kit.
+/* The Dovecote Post v0.3.0 — parchment post-office UI kit.
    Custom-authored for this game: cream parchment panels with
    deckled corners, slate-blue ink, terracotta wax-seal primary
    action, serif small-caps. Nothing framework-default. */
@@ -28,6 +28,10 @@ body {
 .vignette {
   position: fixed; inset: 0; pointer-events: none; z-index: 3;
   background: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(90, 48, 32, 0.28) 100%);
+  transition: background 0.6s ease;
+}
+.vignette.pressure {
+  background: radial-gradient(ellipse at 50% 42%, transparent 48%, rgba(122, 36, 27, 0.42) 100%);
 }
 .flash {
   position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0;
@@ -168,6 +172,11 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
 #hud-bell { display: flex; align-items: center; gap: 6px; }
 #hud-turns-left { font-size: 34px; font-weight: bold; color: var(--wax); line-height: 1; }
 #hud-bell.low #hud-turns-left { animation: bell-pulse 0.7s ease-in-out infinite alternate; }
+#hud-bell.low .bell { display: inline-block; animation: bell-swing 0.55s ease-in-out infinite alternate; transform-origin: 50% 0; }
+@keyframes bell-swing { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+#hud-turns-left.tick { animation: turns-tick 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes turns-tick { 0% { transform: scale(1.45) rotate(-4deg); } 100% { transform: scale(1); } }
+.hud-plate.pressure { border-color: var(--wax); box-shadow: 0 10px 28px rgba(126,36,27,0.5); }
 @keyframes bell-pulse { from { transform: scale(1); } to { transform: scale(1.22); } }
 #hud-turns, #hud-delivered, #hud-score { font-size: 15px; color: var(--ink-soft); }
 #hud-score { color: var(--brass); font-weight: bold; }
@@ -195,7 +204,7 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
 
 /* ---------- post card ---------- */
 #postcard {
-  position: fixed; top: 104px; right: 14px; z-index: 10; width: 248px;
+  position: fixed; top: 104px; right: 14px; z-index: 10; width: 266px;
   padding: 14px 16px;
   background: linear-gradient(160deg, rgba(246,234,210,0.96), rgba(236,217,180,0.96));
   border: 2px solid #c9a86a; border-radius: 16px 22px 14px 24px / 20px 14px 23px 15px;
@@ -209,7 +218,9 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
 }
 .card-row .satchel { width: 15px; height: 15px; border-radius: 4px 6px 4px 7px; flex: none;
   box-shadow: inset 0 -2px 3px rgba(0,0,0,0.3); border: 1px solid rgba(0,0,0,0.25); }
-.card-row .where { margin-left: auto; font-size: 12px; color: var(--ink-soft); font-style: italic; text-align: right; }
+.card-row .bird-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-row .where { margin-left: auto; font-size: 12px; color: var(--ink-soft); font-style: italic; text-align: right;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .card-row.done { color: var(--teal); }
 .card-row .stamp { font-weight: bold; color: var(--teal); }
 .chip-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
@@ -225,7 +236,7 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
 /* ---------- perch bar + Loose seal ---------- */
 #perchbar {
   position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); z-index: 10;
-  display: flex; align-items: stretch; gap: 12px; width: min(1120px, 97vw);
+  display: flex; align-items: center; gap: 12px; width: min(1120px, 97vw);
   justify-content: center;
 }
 #perch-row {
@@ -234,7 +245,7 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
 }
 .perch-btn {
   font-family: inherit; cursor: pointer; text-align: left;
-  padding: 7px 11px; min-width: 118px;
+  padding: 7px 11px; min-width: 118px; max-width: 176px;
   border: 1.5px solid #c9a86a; border-radius: 11px 16px 10px 18px / 15px 10px 17px 11px;
   background: linear-gradient(155deg, rgba(255,250,240,0.97), rgba(243,227,194,0.97));
   box-shadow: 0 5px 14px rgba(74,44,24,0.28); color: var(--ink);
@@ -248,8 +259,12 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
   width: 19px; height: 19px; border-radius: 50%; margin-right: 6px;
   background: var(--slate); color: #fff7e8; font-size: 12px; font-weight: bold;
 }
-.perch-btn .perch-name { font-variant: small-caps; font-size: 14.5px; color: var(--slate); }
-.perch-btn .perch-dest { display: block; font-size: 12px; font-style: italic; color: var(--terracotta); margin-top: 1px; }
+.perch-btn .perch-name { font-variant: small-caps; font-size: 14.5px; color: var(--slate);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.perch-btn .perch-dest { display: block; font-size: 12px; font-style: italic; color: var(--terracotta); margin-top: 1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.perch-btn.flipped { animation: perch-flip-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes perch-flip-pop { 0% { transform: scale(1.09) rotate(-1.4deg); } 100% { transform: scale(1); } }
 .perch-btn.wiggle { animation: wiggle 0.32s ease; }
 @keyframes wiggle {
   0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px) rotate(-1.5deg); }
@@ -270,6 +285,7 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
 #btn-loose .seal { font-size: 22px; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.4)); }
 #btn-loose:hover { transform: scale(1.06) rotate(-1.2deg); filter: brightness(1.07); }
 #btn-loose:active { transform: scale(0.95); }
+#btn-loose.wiggle { animation: wiggle 0.32s ease; }
 #btn-loose.pulse { animation: loose-pulse 0.9s ease-in-out infinite alternate; }
 @keyframes loose-pulse {
   from { box-shadow: 0 12px 30px rgba(126,36,27,0.55), 0 0 0 0 rgba(217,164,65,0.65); }
@@ -292,6 +308,12 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
   opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.shake { animation: toast-shake 0.38s ease; border-color: var(--wax); }
+@keyframes toast-shake {
+  0%, 100% { transform: translate(-50%, 0); }
+  25% { transform: translate(calc(-50% - 7px), 0) rotate(-0.7deg); }
+  60% { transform: translate(calc(-50% + 7px), 0) rotate(0.7deg); }
+}
 .intro {
   position: fixed; top: 19%; left: 50%; transform: translate(-50%, -50%); z-index: 14;
   font-size: clamp(26px, 4vw, 42px); font-variant: small-caps; color: #fff7e8;
@@ -356,5 +378,6 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
   #hud-turns, #hud-delivered, #hud-score { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .overlay.open .panel, .rank-stamp, #hud-bell.low #hud-turns-left, #btn-loose.pulse { animation: none; }
+  .overlay.open .panel, .rank-stamp, #hud-bell.low #hud-turns-left, #btn-loose.pulse,
+  #hud-bell.low .bell, #hud-turns-left.tick, .perch-btn.flipped, .toast.shake { animation: none; }
 }

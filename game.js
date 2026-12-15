@@ -1,4 +1,4 @@
-// The Dovecote Post v0.2.0 — 3D dawn-village pigeon-post routing
+// The Dovecote Post v0.3.0 — 3D dawn-village pigeon-post routing
 // puzzle (Three.js 0.160.0, pinned CDN, no build step).
 // Flip junction perches (free), Loose the flock one hop per turn,
 // deliver every letter to its matching cote before the dawn bell.
@@ -14,6 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const easeOutBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
 // ---------- save ----------
 const SAVE_KEY = 'dovecote-post-save-v1';
@@ -28,13 +29,18 @@ if (params.get('unlock') === '1') save.unlocked = ROUTES.length;
 
 // ---------- audio (Web Audio, all synthesized) ----------
 const Audio_ = {
-  ctx: null, master: null, musicTimer: null, noteIdx: 0,
+  ctx: null, master: null, musicBus: null, musicTimer: null, noteIdx: 0,
   ensure() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.master = this.ctx.createGain();
-      this.master.connect(this.ctx.destination);
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.ratio.value = 6;
+      this.master.connect(comp); comp.connect(this.ctx.destination);
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = 0.9;
+      this.musicBus.connect(this.master);
       this.applyVolume();
       this.startMusic();
     } catch { /* no audio in this browser */ }
@@ -43,7 +49,7 @@ const Audio_ = {
     if (!this.master) return;
     this.master.gain.value = save.settings.muted ? 0 : (save.settings.volume / 100) * 0.9;
   },
-  tone(freq, dur, { type = 'sine', gain = 0.16, slide = null, delay = 0 } = {}) {
+  tone(freq, dur, { type = 'sine', gain = 0.16, slide = null, delay = 0, music = false } = {}) {
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
@@ -53,7 +59,7 @@ const Audio_ = {
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(gain, t0 + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g); g.connect(this.master);
+    osc.connect(g); g.connect(music && this.musicBus ? this.musicBus : this.master);
     osc.start(t0); osc.stop(t0 + dur + 0.05);
   },
   noise(dur, { gain = 0.1, freq = 1400, delay = 0 } = {}) {
@@ -69,18 +75,37 @@ const Audio_ = {
     src.connect(filter); filter.connect(g); g.connect(this.master);
     src.start(t0);
   },
-  flip() { this.noise(0.07, { gain: 0.12, freq: 900 }); this.tone(320, 0.09, { type: 'triangle', gain: 0.1, slide: 210 }); },
-  denial() { this.tone(150, 0.16, { type: 'square', gain: 0.05, slide: 110 }); },
+  flip() { // wood creak -> brass swing whoosh; the settle tick lands with the spring
+    this.noise(0.09, { gain: 0.1, freq: 420 });
+    this.noise(0.16, { gain: 0.07, freq: 1500, delay: 0.05 });
+    this.tone(340, 0.14, { type: 'triangle', gain: 0.07, slide: 520, delay: 0.04 });
+  },
+  settleTick() { this.tone(1240, 0.07, { type: 'triangle', gain: 0.06 }); this.noise(0.04, { gain: 0.06, freq: 2400 }); },
+  denial() { this.tone(150, 0.16, { type: 'square', gain: 0.05, slide: 110 }); this.noise(0.08, { gain: 0.07, freq: 300 }); },
+  takeoff(i = 0) { this.noise(0.14, { gain: 0.1, freq: 800 + i * 120 }); this.coo(i * 0.03); },
+  land(i = 0) { this.noise(0.07, { gain: 0.06, freq: 500 }); this.tone(240 + i * 30, 0.1, { type: 'triangle', gain: 0.05, slide: 180 }); },
+  toll() { this.tone(392, 1.4, { gain: 0.13 }); this.tone(587, 0.9, { gain: 0.05 }); this.tone(196, 1.6, { gain: 0.08 }); },
   coo(delay = 0) {
     this.tone(520, 0.16, { gain: 0.07, slide: 390, delay });
     this.tone(470, 0.2, { gain: 0.06, slide: 350, delay: delay + 0.17 });
   },
-  flutter() { for (let i = 0; i < 5; i++) this.noise(0.06, { gain: 0.09, freq: 700 + i * 160, delay: i * 0.07 }); },
+  flutter(n = 2) { for (let i = 0; i < 4 + n; i++) this.noise(0.06, { gain: 0.08, freq: 700 + i * 140, delay: i * 0.06 }); },
+  duckMusic() {
+    if (!this.ctx || !this.musicBus) return;
+    const t = this.ctx.currentTime;
+    this.musicBus.gain.cancelScheduledValues(t);
+    this.musicBus.gain.setValueAtTime(this.musicBus.gain.value, t);
+    this.musicBus.gain.linearRampToValueAtTime(0.28, t + 0.08);
+    this.musicBus.gain.linearRampToValueAtTime(0.9, t + 1.15);
+  },
   bell() {
     this.tone(1180, 0.9, { gain: 0.14 }); this.tone(1770, 0.6, { gain: 0.06 });
     this.tone(880, 1.1, { gain: 0.08, delay: 0.02 });
   },
-  delivered() { this.bell(); this.coo(0.1); [660, 880, 990].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', gain: 0.09, delay: i * 0.09 })); },
+  delivered(i = 0) {
+    this.bell(); this.coo(0.1 + i * 0.12);
+    [660, 880, 990, 1320].forEach((f, j) => this.tone(f, 0.24, { type: 'triangle', gain: 0.08, delay: i * 0.14 + j * 0.08 }));
+  },
   wrong() { this.tone(300, 0.22, { type: 'triangle', gain: 0.1, slide: 190 }); this.coo(0.05); },
   win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', gain: 0.12, delay: i * 0.13 })); this.bell(); },
   lose() { [392, 330, 262].forEach((f, i) => this.tone(f, 0.42, { type: 'triangle', gain: 0.1, delay: i * 0.18 })); },
@@ -93,8 +118,8 @@ const Audio_ = {
       const lift = state ? deliveredCount(state) : 0;
       const f = scale[this.noteIdx % scale.length] * (lift >= 2 ? 1.122 : 1);
       this.noteIdx += 1;
-      this.tone(f, 0.55, { type: 'triangle', gain: 0.035 });
-      if (this.noteIdx % 4 === 0) this.tone(f / 2, 0.9, { type: 'sine', gain: 0.03 });
+      this.tone(f, 0.55, { type: 'triangle', gain: 0.035, music: true });
+      if (this.noteIdx % 4 === 0) this.tone(f / 2, 0.9, { type: 'sine', gain: 0.03, music: true });
     }, 620);
   },
 };
@@ -393,6 +418,8 @@ const smoke = [];
 // ---------- pigeons ----------
 function makePigeon(colourHex) {
   const grp = new THREE.Group();
+  grp.rotation.order = 'YXZ'; // yaw, then bank (x), then pitch (z)
+  grp.userData.settleT = 0; grp.userData.shakeT = 0; grp.userData.crouch = 0;
   const bodyMat = MAT.white;
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 14), bodyMat);
   body.scale.set(1.25, 0.92, 0.88);
@@ -485,6 +512,24 @@ function featherBurst(pos, n = 16, tint = 0xfff7e8) {
   }
 }
 
+// Expanding ring pulses (flip settle, landing, delivery, denial).
+const pulses = [];
+for (let i = 0; i < 14; i++) {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 8, 32),
+    new THREE.MeshBasicMaterial({ color: 0xd9a441, transparent: true, opacity: 0, depthWrite: false }));
+  m.rotation.x = Math.PI / 2; m.visible = false;
+  scene.add(m);
+  pulses.push({ m, life: 0, max: 1, grow: 2.4 });
+}
+function spawnPulse(pos, colour = 0xd9a441, grow = 2.4, life = 0.55) {
+  const p = pulses.find((x) => x.life <= 0) || pulses[0];
+  p.life = life; p.max = life; p.grow = grow;
+  p.m.visible = true;
+  p.m.material.color.setHex(colour);
+  p.m.position.copy(pos);
+  p.m.scale.setScalar(0.55);
+}
+
 // ---------- route scene ----------
 let route = ROUTES[0];
 let state = createState(route);
@@ -499,6 +544,9 @@ let busy = false;
 let flights = []; // {pigeonId, points:[Vector3], t, dur, onDone, kind}
 let trauma = 0;
 let elapsed = 0;
+const feel = { flips: 0, swings: 0, settles: 0, takeoffs: 0, landings: 0, deliveries: 0, wrongCotes: 0, denials: 0, bellTolls: 0 };
+// Per-route camera framing: target from route bounds, eased in pose.
+const camFrame = { cx: 0.5, dist: 21, tx: 0.5, tdist: 21, push: 1 };
 
 function nodeY(node) {
   if (node.kind === 'cote') return 3.05;
@@ -548,6 +596,7 @@ function buildRouteScene() {
         0.34, 4.05, 0, false);
       cote.add(flag);
       view.flag = flag;
+      view.cote = cote; view.pulseT = 0; view.flagKick = 0;
       cote.position.set(node.x, 0, node.z);
       routeGroup.add(cote);
       const label = makeLabel(node.name, { scale: 0.92, fg: COLOURS[node.colour].hex });
@@ -590,6 +639,7 @@ function buildRouteScene() {
         view.arrowGroup = arrowGroup;
         view.arrowAngle = 0;
         view.arrowTarget = 0;
+        view.arrowVel = 0; view.anticipT = 0; view.swinging = false;
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.045, 8, 28),
           new THREE.MeshStandardMaterial({ color: 0xb8862f, roughness: 0.4, metalness: 0.5, emissive: 0x664d12, emissiveIntensity: 0.35 }));
         ring.rotation.x = Math.PI / 2;
@@ -626,6 +676,15 @@ function buildRouteScene() {
   }
   scene.add(routeGroup);
   syncArrows(true);
+  // Frame this route: wider/taller rounds sit further back.
+  const xs = route.nodes.map((n) => n.x);
+  const rowZs = route.nodes.filter((n) => n.kind === 'cote' || n.kind === 'start').map((n) => n.z);
+  const zSpan = Math.max(...rowZs) - Math.min(...rowZs);
+  const stageCount = new Set(route.nodes
+    .filter((n) => n.kind === 'junction' && !n.id.startsWith('approach'))
+    .map((n) => Math.round(n.x * 10))).size;
+  camFrame.tx = clamp((Math.min(...xs) + Math.max(...xs)) / 2 + 0.9, -0.5, 0.6);
+  camFrame.tdist = clamp(16.4 + zSpan * 0.62 + (stageCount === 3 ? 0.9 : 0), 18.5, 23);
 }
 
 function laneCurve(a, b) {
@@ -680,9 +739,16 @@ function syncArrows(snap = false) {
   for (const j of junctions(route)) {
     const view = nodeViews.get(j.id);
     if (!view || !view.arrowGroup) continue;
-    view.arrowTarget = arrowAngleFor(j);
+    const target = arrowAngleFor(j);
+    if (!snap && Math.abs(target - view.arrowTarget) > 0.001) {
+      view.anticipT = 0.09; // brief counter-swing before the spring throws it
+      view.swinging = true;
+      feel.swings += 1;
+    }
+    view.arrowTarget = target;
     if (snap) {
       view.arrowAngle = view.arrowTarget;
+      view.arrowVel = 0; view.swinging = false;
       view.arrowGroup.rotation.y = view.arrowAngle;
     }
   }
@@ -690,13 +756,15 @@ function syncArrows(snap = false) {
 
 // ---------- UI ----------
 let toastTimer = null;
-function toast(msg, ms = 2600) {
+function toast(msg, ms = 2600, shake = false) {
   $('toast-text').textContent = msg;
   $('toast').classList.add('show');
+  $('toast').classList.toggle('shake', shake);
   $('sr-status').textContent = msg;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show', 'shake'), ms);
 }
+function clearToast() { clearTimeout(toastTimer); $('toast').classList.remove('show', 'shake'); }
 let introTimer = null;
 function intro(msg) {
   $('intro-text').textContent = msg;
@@ -778,8 +846,21 @@ function refreshMenu() {
   $('btn-mute').textContent = `Sound: ${save.settings.muted ? 'off' : 'on'}`;
 }
 
+let lastTurnsShown = -1;
 function refreshHUD() {
   const left = Math.max(0, state.budget - state.turns);
+  const pressure = left <= 2 && state.status === 'playing';
+  document.querySelector('.hud-plate').classList.toggle('pressure', pressure);
+  $('vignette').classList.toggle('pressure', pressure);
+  // Dawn breaks as the round runs: light lifts, then the bell looms.
+  const dawn = clamp(state.turns / Math.max(1, state.budget), 0, 1);
+  renderer.toneMappingExposure = 1.08 + dawn * 0.14;
+  hemi.intensity = 0.9 + dawn * 0.25;
+  if (state.turns !== lastTurnsShown) {
+    lastTurnsShown = state.turns;
+    const el = $('hud-turns-left');
+    el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
+  }
   $('hud-route').textContent = `Route ${route.id} — ${route.name}`;
   $('hud-turns-left').textContent = String(left);
   $('hud-bell').classList.toggle('low', left <= 2 && state.status === 'playing');
@@ -797,7 +878,7 @@ function refreshHUD() {
     row.className = 'card-row' + (p.delivered ? ' done' : '');
     const where = p.delivered ? 'home ✓' : `at ${nodeById(route, p.at).name}`;
     row.innerHTML = `<span class="satchel" style="background:${COLOURS[p.colour].hex}"></span>
-      <span>${p.name} · ${COLOURS[p.colour].name}</span>
+      <span class="bird-name">${p.name} · ${COLOURS[p.colour].name}</span>
       <span class="where">${where}</span>${p.delivered ? '<span class="stamp">✓</span>' : ''}`;
     rows.appendChild(row);
   }
@@ -810,8 +891,12 @@ function refreshHUD() {
     btn.type = 'button';
     btn.className = 'perch-btn' + (selectedJunction === j.id ? ' selected' : '');
     btn.dataset.nodeId = j.id;
+    const laneTag = dest.id.startsWith('cross') ? ' · cross hop'
+      : dest.id.startsWith('home') ? ' · home!' : '';
+    const destLabel = dest.name.replace(/^Home to /, '⌂ ').replace(/^Cross to /, '⇄ ');
     btn.innerHTML = `<span class="perch-key">${i < 9 ? i + 1 : i === 9 ? 0 : '·'}</span><span class="perch-name">${j.name}</span>
-      <span class="perch-dest">➤ ${dest.name}</span>`;
+      <span class="perch-dest">➤ ${destLabel}${laneTag}</span>`;
+    btn.title = `${j.name} — arrow points to ${dest.name}${laneTag}`;
     btn.setAttribute('aria-label', `Flip ${j.name}, arrow now points to ${dest.name}`);
     btn.addEventListener('click', () => { Audio_.ensure(); flipJunction(j.id); });
     btn.addEventListener('mouseenter', () => { selectedJunction = j.id; refreshSelection(); Audio_.hover(); });
@@ -850,6 +935,8 @@ function startLevel(id) {
   busy = false;
   selectedJunction = junctions(route)[0].id;
   buildRouteScene();
+  clearToast();
+  lastTurnsShown = -1;
   showScreen('playing');
   refreshHUD();
   intro(`Route ${route.id} — ${route.name}`);
@@ -864,19 +951,28 @@ function flipJunction(nodeId) {
   if (screen !== 'playing' || busy) return { ok: false, reason: 'busy' };
   const r = applyFlip(route, state, nodeId);
   if (!r.ok) {
+    feel.denials += 1;
     Audio_.denial();
-    toast(r.reason);
+    toast(r.reason, 2600, true);
+    const dv = nodeViews.get(nodeId);
+    if (dv) spawnPulse(dv.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xa93226, 1.8, 0.45);
     const btn = document.querySelector(`.perch-btn[data-node-id="${nodeId}"]`);
     if (btn) { btn.classList.remove('wiggle'); void btn.offsetWidth; btn.classList.add('wiggle'); }
     return r;
   }
   selectedJunction = nodeId;
+  feel.flips += 1;
   Audio_.flip();
   syncArrows();
   rebuildLanes();
   refreshHUD();
   const view = nodeViews.get(nodeId);
-  if (view) pop(`➤ ${r.toName}`, view.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), '#17808a');
+  if (view) {
+    pop(`➤ ${r.toName}`, view.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), '#17808a');
+    spawnPulse(view.pos.clone().add(new THREE.Vector3(0, 0.15, 0)), 0x17808a, 2.0, 0.5);
+  }
+  const btn = document.querySelector(`.perch-btn[data-node-id="${nodeId}"]`);
+  if (btn) { btn.classList.remove('flipped'); void btn.offsetWidth; btn.classList.add('flipped'); }
   return r;
 }
 function loose() {
@@ -884,31 +980,42 @@ function loose() {
   const before = new Map(state.pigeons.map((p) => [p.id, p.at]));
   const r = applyLoose(route, state);
   if (!r.ok) {
+    feel.denials += 1;
     Audio_.denial();
-    toast(r.reason);
+    toast(r.reason, 2600, true);
+    const lb = $('btn-loose');
+    lb.classList.remove('wiggle'); void lb.offsetWidth; lb.classList.add('wiggle');
     return r;
   }
   busy = true;
-  Audio_.flutter();
+  clearToast();
+  Audio_.duckMusic();
+  Audio_.flutter(r.events.length);
   Audio_.coo(0.05);
   const notes = [];
   flights = [];
-  for (const ev of r.events) {
+  r.events.forEach((ev, i) => {
     const bird = pigeonViews.get(ev.pigeon);
     const fromPos = nodeViews.get(ev.from).pos.clone().add(new THREE.Vector3(0, 0.42, 0));
+    const delay = i * 0.09; // the flock leaves perch by perch, not as one block
+    const mk = (points, dur) => flights.push({
+      bird, points, t: -delay, dur, kind: ev.type, ev, idx: i,
+      tookOff: false, landed: false, trailT: 0,
+      bank: clamp((points[points.length - 1].z - points[0].z) * 0.14, -0.6, 0.6),
+    });
     if (ev.type === 'hop' || ev.type === 'blown' || ev.type === 'delivered') {
       const toPos = nodeViews.get(ev.to).pos.clone().add(new THREE.Vector3(0, 0.42, 0));
-      flights.push({ bird, points: [fromPos, toPos], t: 0, dur: 0.72, kind: ev.type, ev });
+      mk([fromPos, toPos], clamp(0.58 + fromPos.distanceTo(toPos) * 0.055, 0.66, 1.05));
       if (ev.reason) notes.push(ev.reason);
     } else if (ev.type === 'wrong-cote' || ev.type === 'hawk') {
       const toPos = nodeViews.get(ev.to).pos.clone().add(new THREE.Vector3(0, 0.42, 0));
-      flights.push({ bird, points: [fromPos, toPos, fromPos.clone()], t: 0, dur: 0.95, kind: ev.type, ev });
+      mk([fromPos, toPos, fromPos.clone()], 1.05);
       notes.push(ev.reason);
     } else if (ev.type === 'stuck') {
-      flights.push({ bird, points: [fromPos, fromPos.clone().add(new THREE.Vector3(0, 0.35, 0)), fromPos.clone()], t: 0, dur: 0.6, kind: ev.type, ev });
+      mk([fromPos, fromPos.clone().add(new THREE.Vector3(0, 0.35, 0)), fromPos.clone()], 0.6);
       notes.push(ev.reason);
     }
-  }
+  });
   refreshHUD();
   // Resolve after flights land (checked in the animation loop).
   pendingLoose = { notes, before };
@@ -920,18 +1027,43 @@ function finishLoose() {
   const notes = pendingLoose ? pendingLoose.notes : [];
   pendingLoose = null;
   const deliveredNow = state.lastEvents.filter((e) => e.type === 'delivered');
-  for (const ev of deliveredNow) {
-    const pos = nodeViews.get(ev.to).pos.clone().add(new THREE.Vector3(0, 0.8, 0));
-    featherBurst(pos, 18, 0xffe2b8);
-    pop('Delivered ✓', pos.clone().add(new THREE.Vector3(0, 0.7, 0)), '#17808a');
+  deliveredNow.forEach((ev, i) => {
+    feel.deliveries += 1;
+    const view = nodeViews.get(ev.to);
+    const pos = view.pos.clone().add(new THREE.Vector3(0, 0.8, 0));
+    featherBurst(pos, 20, 0xffe2b8);
+    spawnPulse(view.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xd9a441, 3.6, 0.8);
+    if (view.cote) { view.pulseT = 1; view.flagKick = 1; }
+    const p = state.pigeons.find((x) => x.id === ev.pigeon);
+    pop(`${p ? p.name : 'Letter'} delivered ✓`, pos.clone().add(new THREE.Vector3(0, 0.75, 0)), '#17808a');
+    Audio_.delivered(i);
+  });
+  if (deliveredNow.length) { flashScreen(); addTrauma(0.14); }
+  for (const ev of state.lastEvents.filter((e) => e.type === 'wrong-cote' || e.type === 'hawk')) {
+    feel.wrongCotes += 1;
+    const view = nodeViews.get(ev.to);
+    spawnPulse(view.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xa93226, 3.0, 0.7);
+    pop(ev.type === 'hawk' ? 'Hawk! ✕' : 'Wrong cote ✕',
+      view.pos.clone().add(new THREE.Vector3(0, 1.35, 0)), '#a93226');
+    const bird = pigeonViews.get(ev.pigeon);
+    if (bird) bird.userData.shakeT = 0.55;
   }
-  if (deliveredNow.length) { Audio_.delivered(); flashScreen(); addTrauma(0.14); }
   if (state.lastEvents.some((e) => e.type === 'wrong-cote' || e.type === 'hawk')) {
     Audio_.wrong(); addTrauma(0.1);
   }
   if (notes.length) toast(notes.join(' '), 3400);
+  else clearToast(); // no stale refusal hanging over a clean turn
+  // Dawn-bell pressure: toll as the last turns close in.
+  const leftNow = state.budget - state.turns;
+  if (state.status === 'playing' && leftNow <= 2) {
+    feel.bellTolls += 1;
+    Audio_.toll();
+    pop(leftNow === 1 ? 'One turn to the bell!' : 'Two turns to the bell',
+      new THREE.Vector3(camFrame.cx, 6.4, 0), '#a93226');
+  }
   refreshHUD();
   if (state.status === 'won') {
+    clearToast();
     const score = scoreFor(route, state);
     const rank = rankFor(route, state);
     const prevBest = save.best[route.id];
@@ -944,7 +1076,10 @@ function finishLoose() {
     flashScreen();
     addTrauma(0.22);
     for (const p of state.pigeons) {
-      featherBurst(nodeViews.get(p.at).pos.clone().add(new THREE.Vector3(0, 1, 0)), 14, 0xfff7e8);
+      const vp = nodeViews.get(p.at);
+      featherBurst(vp.pos.clone().add(new THREE.Vector3(0, 1, 0)), 14, 0xfff7e8);
+      spawnPulse(vp.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xd9a441, 4.2, 0.95);
+      if (vp.cote) { vp.pulseT = 1; vp.flagKick = 1; }
     }
     $('complete-title').textContent = `${route.name} delivered`;
     $('complete-rank').textContent = rank;
@@ -1054,7 +1189,7 @@ for (const [chip, msg] of [
   ['chip-hawk', 'Hawk — a sealed page. Later, a patrol perch will scare birds back the way they came.'],
   ['chip-seed', 'Seed & tips — a sealed page. Later, fast rounds will bank seed for rescues.'],
 ]) {
-  $(chip).addEventListener('click', () => { Audio_.ensure(); Audio_.denial(); toast(msg); });
+  $(chip).addEventListener('click', () => { Audio_.ensure(); Audio_.denial(); feel.denials += 1; toast(msg, 2600, true); });
 }
 function syncSettings() {
   $('set-volume').value = save.settings.volume;
@@ -1080,15 +1215,23 @@ function layout() {
 }
 window.addEventListener('resize', layout);
 layout();
-function cameraPose(t) {
+function cameraPose(t, dt = 0.016) {
   const aspect = camera.aspect;
-  const dist = aspect < 0.8 ? 38 : aspect < 1.3 ? 23.5 : 21;
+  // Ease toward this route's framing; menu sits wide over the village.
+  const wantDist = screen === 'menu' ? 21.5 : camFrame.tdist;
+  const wantX = screen === 'menu' ? 0.5 : camFrame.tx;
+  const k = Math.min(1, dt * 2.2);
+  camFrame.dist += (wantDist - camFrame.dist) * k;
+  camFrame.cx += (wantX - camFrame.cx) * k;
+  camFrame.push += ((busy ? 0.965 : 1) - camFrame.push) * Math.min(1, dt * 3);
+  const base = camFrame.dist * camFrame.push;
+  const dist = aspect < 0.8 ? base * 1.82 : aspect < 1.3 ? base * 1.13 : base;
   const sway = screen === 'menu' ? Math.sin(t * 0.14) * 1.4 : Math.sin(t * 0.1) * 0.3;
   const shakeAmp = trauma * trauma * 0.35;
   const shX = (Math.random() - 0.5) * shakeAmp;
   const shY = (Math.random() - 0.5) * shakeAmp;
-  camera.position.set(0.5 + sway + shX, dist * (aspect < 0.8 ? 0.66 : 0.6) + shY, dist * 0.8);
-  camera.lookAt(0.5, aspect < 0.8 ? 0.4 : 1.1, 0);
+  camera.position.set(camFrame.cx + sway + shX, dist * (aspect < 0.8 ? 0.66 : 0.6) + shY, dist * 0.8);
+  camera.lookAt(camFrame.cx, aspect < 0.8 ? 0.4 : 1.1, 0);
 }
 
 // ---------- animation loop ----------
@@ -1100,17 +1243,42 @@ function animate() {
   elapsed += dt;
   const t = elapsed;
   trauma = Math.max(0, trauma - dt * 1.7);
-  cameraPose(t);
+  cameraPose(t, dt);
 
-  // Arrow swings (ease toward target angle, shortest way round).
+  // Arrow swings: anticipation counter-swing, spring throw with
+  // overshoot, settle tick when it lands on the lane.
   for (const j of junctions(route)) {
     const view = nodeViews.get(j.id);
     if (!view || !view.arrowGroup) continue;
     let diff = view.arrowTarget - view.arrowAngle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    view.arrowAngle += diff * Math.min(1, dt * 9);
+    if (view.anticipT > 0) {
+      view.anticipT -= Math.min(rawDt, 0.12);
+      view.arrowAngle -= Math.sign(diff || 1) * Math.min(rawDt, 0.12) * 1.6; // wind up
+      view.arrowVel = 0;
+    } else if (view.swinging || Math.abs(diff) > 0.0005 || Math.abs(view.arrowVel) > 0.001) {
+      // Substepped so the swing feels the same at any frame rate.
+      let remain = Math.min(rawDt, 0.12);
+      while (remain > 0) {
+        const h = Math.min(remain, 1 / 60);
+        let d = view.arrowTarget - view.arrowAngle;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        view.arrowVel += (d * 175 - view.arrowVel * 13.5) * h; // underdamped: overshoots
+        view.arrowAngle += view.arrowVel * h;
+        remain -= h;
+      }
+      if (view.swinging && Math.abs(diff) < 0.07 && Math.abs(view.arrowVel) < 1.0) {
+        view.swinging = false;
+        feel.settles += 1;
+        Audio_.settleTick();
+        spawnPulse(view.pos.clone().add(new THREE.Vector3(0, 0.12, 0)), 0xd9a441, 1.7, 0.42);
+      }
+    }
     view.arrowGroup.rotation.y = view.arrowAngle;
+    const swingStretch = clamp(Math.abs(view.arrowVel) * 0.05, 0, 0.16);
+    view.arrowGroup.scale.set(1 + swingStretch, 1, 1 - swingStretch * 0.5);
     if (view.ring && j.id === selectedJunction) {
       const s = 1.25 + Math.sin(t * 5) * 0.07;
       view.ring.scale.setScalar(s);
@@ -1122,9 +1290,24 @@ function animate() {
     if (flying.has(bird)) continue;
     const p = state.pigeons.find((x) => x.id === id);
     const base = nodeViews.get(p.at).pos;
-    bird.position.set(base.x, base.y + 0.42 + Math.abs(Math.sin(t * 2.2 + base.x)) * 0.035, base.z);
-    bird.userData.head.rotation.z = Math.max(0, Math.sin(t * 1.7 + base.z * 2)) * 0.55;
-    for (const w of bird.userData.wings) w.pivot.rotation.x = w.side * 0.08;
+    let bounce = 0;
+    if (bird.userData.settleT > 0) { // landing squash-and-recover
+      bird.userData.settleT -= dt;
+      const st = clamp(bird.userData.settleT / 0.3, 0, 1);
+      bounce = Math.sin((1 - st) * Math.PI) * 0.09;
+      bird.scale.set(0.82 * (1 + bounce * 0.7), 0.82 * (1 - bounce), 0.82 * (1 + bounce * 0.7));
+    } else bird.scale.setScalar(0.82);
+    bird.position.set(base.x, base.y + 0.42 + Math.abs(Math.sin(t * 2.2 + base.x)) * 0.035 - bounce * 0.5, base.z);
+    if (bird.userData.shakeT > 0) { // wrong-cote head shake: "not mine!"
+      bird.userData.shakeT -= dt;
+      bird.userData.head.rotation.y = Math.sin(t * 34) * 0.5 * clamp(bird.userData.shakeT, 0, 1);
+      bird.userData.head.rotation.z = 0.2;
+    } else {
+      bird.userData.head.rotation.y = 0;
+      bird.userData.head.rotation.z = Math.max(0, Math.sin(t * 1.7 + base.z * 2)) * 0.55;
+    }
+    for (const w of bird.userData.wings) w.pivot.rotation.x = w.side * (0.08 + bounce * 2.2);
+    bird.rotation.x = 0; bird.rotation.z = 0;
     bird.rotation.y = -0.5 + Math.sin(t * 0.6 + base.x) * 0.22;
   }
   // Flights along arcs.
@@ -1132,6 +1315,21 @@ function animate() {
     let allDone = true;
     for (const f of flights) {
       f.t += Math.min(rawDt, 0.3) / f.dur;
+      if (f.t < 0) { // crouch anticipation on the perch before leaving
+        allDone = false;
+        const c = clamp(1 + f.t / 0.12, 0, 1);
+        f.bird.scale.set(0.82 * (1 + c * 0.1), 0.82 * (1 - c * 0.16), 0.82 * (1 + c * 0.1));
+        f.bird.position.y = f.points[0].y - c * 0.09;
+        f.bird.userData.head.rotation.z = c * 0.5;
+        continue;
+      }
+      if (!f.tookOff) {
+        f.tookOff = true;
+        feel.takeoffs += 1;
+        f.bird.scale.setScalar(0.82);
+        featherBurst(f.points[0].clone().add(new THREE.Vector3(0, -0.15, 0)), 5, 0xfff7e8);
+        Audio_.takeoff(f.idx);
+      }
       const ft = clamp(f.t, 0, 1);
       if (ft < 1) allDone = false;
       const segCount = f.points.length - 1;
@@ -1141,20 +1339,51 @@ function animate() {
       const a = f.points[seg];
       const b = f.points[seg + 1];
       const pos = a.clone().lerp(b, segT);
-      pos.y += Math.sin(segT * Math.PI) * (0.85 + a.distanceTo(b) * 0.1);
+      const arcH = 0.85 + a.distanceTo(b) * 0.11;
+      pos.y += Math.sin(segT * Math.PI) * arcH;
       f.bird.position.copy(pos);
       const dir = b.clone().sub(a);
       if (dir.lengthSq() > 0.001) f.bird.rotation.y = Math.atan2(-dir.z, dir.x);
-      f.bird.rotation.z = Math.sin(segT * Math.PI) * 0.14;
-      const flap = Math.sin(t * 26) * 0.85;
-      for (const w of f.bird.userData.wings) w.pivot.rotation.x = w.side * (0.15 + flap);
+      // Pitch follows the arc: nose up leaving, nose down landing.
+      f.bird.rotation.z = Math.cos(segT * Math.PI) * 0.34;
+      // Bank into cross-lane travel; wrong-cote returns bank hardest.
+      const bankAmp = f.kind === 'wrong-cote' || f.kind === 'hawk' ? 0.55 : f.bank;
+      f.bird.rotation.x = Math.sin(segT * Math.PI) * bankAmp;
+      // Wingbeat envelope: hard flaps out, glide mid-arc, flare in.
+      const env = segT < 0.3 ? 1 : segT < 0.72 ? 0.32 : 0.95;
+      const flap = Math.sin(t * (segT < 0.72 ? 30 : 22) + f.idx * 1.7) * 0.9 * env;
+      for (const w of f.bird.userData.wings) {
+        w.pivot.rotation.x = w.side * (0.18 + (env < 0.5 ? 0.34 : 0) + flap);
+      }
       f.bird.userData.head.rotation.z = 0;
+      f.trailT -= dt;
+      if (f.trailT <= 0 && ft > 0.08 && ft < 0.92) { // shed a feather now and then
+        f.trailT = 0.14;
+        featherBurst(pos.clone().add(new THREE.Vector3(0, -0.2, 0)), 1, 0xfff2dd);
+      }
+      if (ft >= 1 && !f.landed) {
+        f.landed = true;
+        feel.landings += 1;
+        f.bird.userData.settleT = 0.3;
+        f.bird.rotation.x = 0; f.bird.rotation.z = 0;
+        featherBurst(f.points[f.points.length - 1].clone().add(new THREE.Vector3(0, -0.25, 0)), 6, 0xffe2b8);
+        spawnPulse(f.points[f.points.length - 1].clone().add(new THREE.Vector3(0, -0.3, 0)), 0xfff2dd, 1.9, 0.45);
+        Audio_.land(f.idx);
+      }
     }
     if (allDone) {
-      for (const f of flights) f.bird.rotation.z = 0;
       flights = [];
       finishLoose();
     }
+  }
+  // Ring pulses expand and fade.
+  for (const p of pulses) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.m.visible = false; p.m.material.opacity = 0; continue; }
+    const pt = 1 - p.life / p.max;
+    p.m.scale.setScalar(0.55 + easeOut(pt) * p.grow);
+    p.m.material.opacity = 0.85 * (1 - pt);
   }
   // Ambient birds circle the tower.
   for (const ab of ambientBirds) {
@@ -1182,7 +1411,17 @@ function animate() {
   const towerFlag = scene.userData.tower && scene.userData.tower.userData.flag;
   if (towerFlag) towerFlag.rotation.y = Math.sin(t * 3.1) * 0.28;
   for (const view of nodeViews.values()) {
-    if (view.flag) view.flag.rotation.y = Math.sin(t * 3.4 + view.pos.z) * 0.3;
+    if (view.flag) {
+      const kick = view.flagKick > 0 ? Math.sin((1 - view.flagKick) * Math.PI * 3) * view.flagKick * 0.9 : 0;
+      view.flag.rotation.y = Math.sin(t * 3.4 + view.pos.z) * 0.3 + kick;
+      if (view.flagKick > 0) view.flagKick = Math.max(0, view.flagKick - dt * 1.4);
+    }
+    if (view.cote && view.pulseT > 0) { // delivery bounce on the cote itself
+      view.pulseT = Math.max(0, view.pulseT - dt * 1.8);
+      const s = 1 + Math.sin(view.pulseT * Math.PI) * 0.045;
+      view.cote.scale.set(s, 2 - s, s);
+      if (view.pulseT === 0) view.cote.scale.set(1, 1, 1);
+    }
   }
   for (const f of feathers) {
     if (f.life <= 0) continue;
@@ -1233,6 +1472,9 @@ window.__dovecote = {
       score: scoreFor(route, state),
       rank: rankFor(route, state),
       busy,
+      feel: { ...feel },
+      cameraDist: Math.round(camFrame.dist * 10) / 10,
+      cameraTargetDist: Math.round(camFrame.tdist * 10) / 10,
       selected: selectedJunction,
       settings: { ...save.settings },
       unlocked: save.unlocked,
