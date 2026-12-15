@@ -1,4 +1,4 @@
-// The Dovecote Post v0.2.0 — capture the README / scorecard set:
+// The Dovecote Post v0.3.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a flight
 // motion sequence, wrong-cote bounce, complete and game-over.
 // Run: node tests/screenshots.js
@@ -32,7 +32,17 @@ async function loose(page) {
     await page.evaluate(() => window.__dovecote.startLevel(1));
     await page.waitForTimeout(900);
     check('gameplay-1280x720', await game.shot(path.join(OUT, 'gameplay-1280x720.png')));
-    // Motion: loose (anticipation) -> flight arc -> settle.
+    // Motion 1: flip anticipation -> spring swing -> settle.
+    await page.evaluate(() => window.__dovecote.flip('jaR0'));
+    await page.waitForTimeout(70);
+    check('motion-flip-a-anticipation', await game.shot(path.join(OUT, 'motion-flip-a-1280x720.png')));
+    await page.waitForTimeout(190);
+    check('motion-flip-b-swing', await game.shot(path.join(OUT, 'motion-flip-b-1280x720.png')));
+    await page.waitForTimeout(520);
+    check('motion-flip-c-settle', await game.shot(path.join(OUT, 'motion-flip-c-1280x720.png')));
+    await page.evaluate(() => window.__dovecote.startLevel(1));
+    await page.waitForTimeout(700);
+    // Motion 2: loose (crouch) -> flight arc -> settle.
     await page.evaluate(() => window.__dovecote.loose());
     await page.waitForTimeout(120);
     check('motion-a-loose', await game.shot(path.join(OUT, 'motion-a-loose-1280x720.png')));
@@ -70,7 +80,9 @@ async function loose(page) {
     await page.evaluate(() => window.__dovecote.startLevel(12));
     await page.waitForTimeout(900);
     check('route12-1280x720', await game.shot(path.join(OUT, 'route12-1280x720.png')));
-    for (let i = 0; i < 9; i++) await loose(page);
+    for (let i = 0; i < 10; i++) await loose(page); // 2 turns left
+    check('bell-pressure-1280x720', await game.shot(path.join(OUT, 'bell-pressure-1280x720.png')));
+    for (let i = 0; i < 2; i++) await loose(page);
     await page.waitForTimeout(2400);
     check('gameover-1280x720', await game.shot(path.join(OUT, 'gameover-1280x720.png')));
     check('zero console/page errors', game.errors.length === 0, game.errors.join(' | '));

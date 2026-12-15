@@ -1,4 +1,4 @@
-// The Dovecote Post v0.2.0 — headless render check: menu renders
+// The Dovecote Post v0.3.0 — headless render check: menu renders
 // over the live village, route 1 starts, flips are free, the
 // solver line wins at par, wrong-cote bounce is named, loose-spam
 // loses, locked chips answer, settings toggles apply, no console
@@ -28,7 +28,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await page.evaluate(() => window.__dovecote.info());
-  check('menu renders at v0.2.0', inf.version === '0.2.0' && inf.screen === 'menu');
+  check('menu renders at v0.3.0', inf.version === '0.3.0' && inf.screen === 'menu');
   check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
 
   await page.evaluate(() => window.__dovecote.startLevel(1));
@@ -45,6 +45,13 @@ try {
   const dest = await page.evaluate(() =>
     document.querySelector('.perch-btn[data-node-id="jaR0"] .perch-dest').textContent);
   check('perch button names arrow destination', /➤/.test(dest), dest);
+  await page.waitForFunction(() => window.__dovecote.info().feel.settles >= 1,
+    null, { timeout: 10000 }); // anticipation -> spring swing -> settle tick
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('flip swing settles with tick', inf.feel.swings >= 1 && inf.feel.settles >= 1,
+    JSON.stringify(inf.feel));
+  const r1Dist = inf.cameraTargetDist;
+  check('route 1 camera framed', r1Dist > 17 && r1Dist < 22, String(r1Dist));
 
   // Restart; solver line wins at par (loose, flip ja x2 each,
   // loose, flip jb x2 each, loose, loose, flip approach, loose).
@@ -58,11 +65,18 @@ try {
   inf = await page.evaluate(() => window.__dovecote.info());
   check('both birds at approach after turn 3',
     inf.pigeons.every((p) => p.at === 'approach'), JSON.stringify(inf.pigeons));
+  const toastShown = await page.evaluate(() =>
+    document.getElementById('toast').classList.contains('show'));
+  check('no stale toast after a clean turn', toastShown === false);
+  check('flights took off and landed', inf.feel.takeoffs >= 6 && inf.feel.landings >= 6,
+    JSON.stringify(inf.feel));
   await loose(page); // red home, teal bounces (named)
   inf = await page.evaluate(() => window.__dovecote.info());
   const toast = await page.evaluate(() => document.getElementById('toast-text').textContent);
   check('wrong-cote bounce named in toast', /not Maren's cote/.test(toast), toast);
   check('one delivered after turn 4', inf.delivered === 1);
+  check('delivery + wrong-cote flourishes fired',
+    inf.feel.deliveries >= 1 && inf.feel.wrongCotes >= 1, JSON.stringify(inf.feel));
   await flip(page, 'approach');
   await loose(page);
   inf = await page.evaluate(() => window.__dovecote.info());
@@ -78,7 +92,14 @@ try {
   await page.waitForTimeout(500);
   inf = await page.evaluate(() => window.__dovecote.info());
   check('route 2 par 6 budget 9', inf.par === 6 && inf.budget === 9);
-  for (let i = 0; i < 9; i++) await loose(page);
+  for (let i = 0; i < 7; i++) await loose(page); // 2 turns left: bell pressure
+  const pressure = await page.evaluate(() => ({
+    plate: document.querySelector('.hud-plate').classList.contains('pressure'),
+    tolls: window.__dovecote.info().feel.bellTolls,
+  }));
+  check('dawn-bell pressure at 2 turns left', pressure.plate && pressure.tolls >= 1,
+    JSON.stringify(pressure));
+  for (let i = 0; i < 2; i++) await loose(page);
   inf = await page.evaluate(() => window.__dovecote.info());
   check('loose-spam loses route 2', inf.status === 'lost', inf.status);
   await page.waitForTimeout(1000);
@@ -127,6 +148,8 @@ try {
   inf = await page.evaluate(() => window.__dovecote.info());
   check('route 12 starts playing', inf.levelId === 12 && inf.screen === 'playing'
     && inf.pigeons.length === 4, JSON.stringify(inf.pigeons));
+  check('route 12 camera sits wider than route 1', inf.cameraTargetDist > r1Dist,
+    `${inf.cameraTargetDist} vs ${r1Dist}`);
   check('route 12 screenshot', await game.shot(path.join(SHOTS, 'route12.png')));
   await page.evaluate(() => window.__dovecote.startLevel(9));
   await page.waitForTimeout(500);
