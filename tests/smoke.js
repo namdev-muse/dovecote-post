@@ -1,4 +1,4 @@
-// The Dovecote Post v0.1.0 — pure-sim smoke tests: route data
+// The Dovecote Post v0.2.0 — pure-sim smoke tests: route data
 // integrity, flip/loose rules, named denials, wrong-cote bounce,
 // score/rank, and the seeded depth systems (wind/hawk/seed) on
 // synthetic bound routes. Run: node tests/smoke.js
@@ -15,19 +15,19 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.1.0', VERSION === '0.1.0');
-check('three M1 routes', ROUTES.length === 3);
-check('route ids 1..3', ROUTES.map((r) => r.id).join(',') === '1,2,3');
+check('version is 0.2.0', VERSION === '0.2.0');
+check('twelve routes', ROUTES.length === 12);
+check('route ids 1..12', ROUTES.map((r) => r.id).join(',') === '1,2,3,4,5,6,7,8,9,10,11,12');
 
 for (const route of ROUTES) {
   const ids = new Set(route.nodes.map((n) => n.id));
   check(`route ${route.id}: node ids unique`, ids.size === route.nodes.length);
   check(`route ${route.id}: every lane lands on a real node`,
     route.nodes.every((n) => n.out.every((o) => ids.has(o))));
-  check(`route ${route.id}: junctions have 3-4 lanes`,
-    junctions(route).every((j) => j.out.length >= 3 && j.out.length <= 4));
+  check(`route ${route.id}: junctions have 3-5 lanes`,
+    junctions(route).every((j) => j.out.length >= 3 && j.out.length <= 5));
   check(`route ${route.id}: budget = par + 3`, route.budget === route.par + 3);
-  check(`route ${route.id}: systems locked at M1`, route.systems === null);
+  check(`route ${route.id}: systems still sealed (M4 binds)`, route.systems === null);
   for (const p of route.pigeons) {
     check(`route ${route.id}: ${p.name} has a matching cote and a finite route`,
       !!coteFor(route, p.colour) && graphDistance(route, p.at, p.colour) < Infinity);
@@ -35,6 +35,28 @@ for (const route of ROUTES) {
   }
   check(`route ${route.id}: solver certifies par ${route.par}`,
     solveTurns(route) === route.par, solveTurns(route));
+}
+
+// M2 structure: three acts, rest beat opens acts II/III, plum in
+// play, broken-wire and split-approach compositions present.
+{
+  const acts = [...new Set(ROUTES.map((r) => r.act))];
+  check('three acts', acts.length === 3, acts.join('|'));
+  check('rest beat opens act II (par drops)', ROUTES[4].par < ROUTES[3].par,
+    `${ROUTES[3].par} -> ${ROUTES[4].par}`);
+  check('rest beat opens act III (par drops)', ROUTES[8].par < ROUTES[7].par,
+    `${ROUTES[7].par} -> ${ROUTES[8].par}`);
+  check('plum Wren joins every 4-bird route',
+    ROUTES.filter((r) => r.pigeons.length === 4)
+      .every((r) => r.pigeons.some((p) => p.colour === 'plum')));
+  const brokenRoutes = ROUTES.filter((r) => junctions(r).some((j) => j.out.length === 3
+    && j.id !== 'approach' && !j.id.startsWith('approach')));
+  check('broken-wire routes force a cross', brokenRoutes.length >= 3,
+    brokenRoutes.map((r) => r.id).join(','));
+  check('route 9 splits the approach',
+    !!nodeById(ROUTES[8], 'approachA') && !!nodeById(ROUTES[8], 'approachB'));
+  check('sawtooth pars', ROUTES.map((r) => r.par).join(',') === '5,6,6,7,5,6,6,7,5,7,8,9',
+    ROUTES.map((r) => r.par).join(','));
 }
 
 // Flip rules + named denials (free, cost nothing).

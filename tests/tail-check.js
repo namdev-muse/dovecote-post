@@ -1,4 +1,4 @@
-// The Dovecote Post v0.1.0 — tail check: deep links, portrait fit
+// The Dovecote Post v0.2.0 — tail check: deep links, portrait fit
 // and HUD/post-card/perch-bar overflow at the size-sweep
 // viewports. Run: node tests/tail-check.js
 import path from 'node:path';
@@ -33,7 +33,7 @@ for (const [w, h, label] of [[1280, 720, '1280x720'], [2560, 1080, '2560x1080'],
     const inf = await game.page.evaluate(() => window.__dovecote.info());
     check(`${label}: deep link ?level=2 starts route 2`,
       inf.levelId === 2 && inf.screen === 'playing');
-    check(`${label}: unlock param opens all routes`, inf.unlocked === 3);
+    check(`${label}: unlock param opens all routes`, inf.unlocked === 12);
     await game.page.evaluate(() => window.__dovecote.flipIndex(0));
     await game.page.waitForTimeout(250);
     const after = await game.page.evaluate(() => window.__dovecote.info());

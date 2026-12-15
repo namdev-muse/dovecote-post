@@ -1,4 +1,4 @@
-// The Dovecote Post v0.1.0 — headless render check: menu renders
+// The Dovecote Post v0.2.0 — headless render check: menu renders
 // over the live village, route 1 starts, flips are free, the
 // solver line wins at par, wrong-cote bounce is named, loose-spam
 // loses, locked chips answer, settings toggles apply, no console
@@ -28,7 +28,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await page.evaluate(() => window.__dovecote.info());
-  check('menu renders at v0.1.0', inf.version === '0.1.0' && inf.screen === 'menu');
+  check('menu renders at v0.2.0', inf.version === '0.2.0' && inf.screen === 'menu');
   check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
 
   await page.evaluate(() => window.__dovecote.startLevel(1));
@@ -119,6 +119,30 @@ try {
   await page.waitForTimeout(400);
   inf = await page.evaluate(() => window.__dovecote.info());
   check('R restages', inf.turns === 0 && inf.flips === 0 && inf.screen === 'playing');
+
+  // Route 12 (4 birds, 3 stages, two broken wires) starts; menu
+  // carries 12 cards under 3 act heads.
+  await page.evaluate(() => window.__dovecote.startLevel(12));
+  await page.waitForTimeout(600);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('route 12 starts playing', inf.levelId === 12 && inf.screen === 'playing'
+    && inf.pigeons.length === 4, JSON.stringify(inf.pigeons));
+  check('route 12 screenshot', await game.shot(path.join(SHOTS, 'route12.png')));
+  await page.evaluate(() => window.__dovecote.startLevel(9));
+  await page.waitForTimeout(500);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('route 9 twin approaches start', inf.levelId === 9 && inf.screen === 'playing');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.click('#btn-quit-pause');
+  await page.waitForTimeout(500);
+  const menuCounts = await page.evaluate(() => ({
+    cards: document.querySelectorAll('.route-card').length,
+    acts: document.querySelectorAll('.act-head').length,
+  }));
+  check('menu shows 12 route cards, 3 act heads',
+    menuCounts.cards === 12 && menuCounts.acts === 3, JSON.stringify(menuCounts));
+  check('menu12 screenshot', await game.shot(path.join(SHOTS, 'menu12.png')));
 
   // Settings toggles apply (accessibility).
   await page.evaluate(() => {

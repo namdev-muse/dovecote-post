@@ -1,4 +1,4 @@
-// The Dovecote Post v0.1.0 — capture the README / scorecard set:
+// The Dovecote Post v0.2.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a flight
 // motion sequence, wrong-cote bounce, complete and game-over.
 // Run: node tests/screenshots.js
@@ -64,6 +64,12 @@ async function loose(page) {
     await page.evaluate(() => window.__dovecote.startLevel(3));
     await page.waitForTimeout(900);
     check('route3-1280x720', await game.shot(path.join(OUT, 'route3-1280x720.png')));
+    await page.evaluate(() => window.__dovecote.startLevel(9));
+    await page.waitForTimeout(900);
+    check('route9-1280x720', await game.shot(path.join(OUT, 'route9-1280x720.png')));
+    await page.evaluate(() => window.__dovecote.startLevel(12));
+    await page.waitForTimeout(900);
+    check('route12-1280x720', await game.shot(path.join(OUT, 'route12-1280x720.png')));
     for (let i = 0; i < 9; i++) await loose(page);
     await page.waitForTimeout(2400);
     check('gameover-1280x720', await game.shot(path.join(OUT, 'gameover-1280x720.png')));
