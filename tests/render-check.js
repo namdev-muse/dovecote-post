@@ -1,0 +1,138 @@
+// The Dovecote Post v0.1.0 — headless render check: menu renders
+// over the live village, route 1 starts, flips are free, the
+// solver line wins at par, wrong-cote bounce is named, loose-spam
+// loses, locked chips answer, settings toggles apply, no console
+// errors. Run: node tests/render-check.js
+import path from 'node:path';
+import os from 'node:os';
+import { launchGame, makeChecker } from './browser-harness.js';
+
+const SHOTS = path.join(os.tmpdir(), 'dovecote-post-render-check');
+const { check, summary } = makeChecker('render-check');
+
+async function waitIdle(page) {
+  await page.waitForFunction(() => !window.__dovecote.info().busy, null, { timeout: 20000 });
+}
+async function flip(page, node) {
+  await page.evaluate((n) => window.__dovecote.flip(n), node);
+  await page.waitForTimeout(120);
+}
+async function loose(page) {
+  await page.evaluate(() => window.__dovecote.loose());
+  await waitIdle(page);
+  await page.waitForTimeout(150);
+}
+
+const game = await launchGame({ width: 1280, height: 720 });
+try {
+  const { page } = game;
+  await game.goto('');
+  let inf = await page.evaluate(() => window.__dovecote.info());
+  check('menu renders at v0.1.0', inf.version === '0.1.0' && inf.screen === 'menu');
+  check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
+
+  await page.evaluate(() => window.__dovecote.startLevel(1));
+  await page.waitForTimeout(800);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('route 1 starts playing', inf.screen === 'playing' && inf.levelId === 1 && inf.turns === 0);
+  check('route 1 par 5 budget 8', inf.par === 5 && inf.budget === 8);
+  check('gameplay screenshot', await game.shot(path.join(SHOTS, 'gameplay.png')));
+
+  // Flips are free.
+  await flip(page, 'jaR0');
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('flip spends no turn', inf.turns === 0 && inf.flips === 1);
+  const dest = await page.evaluate(() =>
+    document.querySelector('.perch-btn[data-node-id="jaR0"] .perch-dest').textContent);
+  check('perch button names arrow destination', /➤/.test(dest), dest);
+
+  // Restart; solver line wins at par (loose, flip ja x2 each,
+  // loose, flip jb x2 each, loose, loose, flip approach, loose).
+  await page.evaluate(() => window.__dovecote.startLevel(1));
+  await page.waitForTimeout(500);
+  await loose(page);
+  for (const id of ['jaR0', 'jaR0', 'jaT1', 'jaT1']) await flip(page, id);
+  await loose(page);
+  for (const id of ['jbR0', 'jbR0', 'jbT1', 'jbT1']) await flip(page, id);
+  await loose(page);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('both birds at approach after turn 3',
+    inf.pigeons.every((p) => p.at === 'approach'), JSON.stringify(inf.pigeons));
+  await loose(page); // red home, teal bounces (named)
+  inf = await page.evaluate(() => window.__dovecote.info());
+  const toast = await page.evaluate(() => document.getElementById('toast-text').textContent);
+  check('wrong-cote bounce named in toast', /not Maren's cote/.test(toast), toast);
+  check('one delivered after turn 4', inf.delivered === 1);
+  await flip(page, 'approach');
+  await loose(page);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('solver line wins at par 5', inf.status === 'won' && inf.turns === 5, JSON.stringify(inf));
+  check('rank S at par', inf.rank === 'S', inf.rank);
+  await page.waitForTimeout(1000);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('complete screen shows', inf.screen === 'complete', inf.screen);
+  check('complete screenshot', await game.shot(path.join(SHOTS, 'complete.png')));
+
+  // Loose-spam loses; game-over screen shows.
+  await page.evaluate(() => window.__dovecote.startLevel(2));
+  await page.waitForTimeout(500);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('route 2 par 6 budget 9', inf.par === 6 && inf.budget === 9);
+  for (let i = 0; i < 9; i++) await loose(page);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('loose-spam loses route 2', inf.status === 'lost', inf.status);
+  await page.waitForTimeout(1000);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('game-over screen shows', inf.screen === 'gameover', inf.screen);
+  check('gameover screenshot', await game.shot(path.join(SHOTS, 'gameover.png')));
+
+  // Locked depth chips answer by name.
+  await page.evaluate(() => window.__dovecote.startLevel(3));
+  await page.waitForTimeout(500);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('route 3 starts, Poppy staggered out',
+    inf.levelId === 3 && inf.pigeons[0].at === 'jaR0', JSON.stringify(inf.pigeons));
+  await page.click('#chip-hawk');
+  await page.waitForTimeout(200);
+  const chipToast = await page.evaluate(() => document.getElementById('toast-text').textContent);
+  check('locked hawk chip answers', /Hawk — a sealed page/.test(chipToast), chipToast);
+
+  // Keyboard: arrows select, Enter flips, Space looses, P pauses.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('Enter flips selected junction free', inf.flips === 1 && inf.turns === 0);
+  await page.keyboard.press(' ');
+  await waitIdle(page);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('Space looses one turn', inf.turns === 1);
+  await page.keyboard.press('p');
+  await page.waitForTimeout(200);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('P pauses', inf.screen === 'paused');
+  await page.keyboard.press('p');
+  await page.waitForTimeout(200);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('P resumes', inf.screen === 'playing');
+  await page.keyboard.press('r');
+  await page.waitForTimeout(400);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('R restages', inf.turns === 0 && inf.flips === 0 && inf.screen === 'playing');
+
+  // Settings toggles apply (accessibility).
+  await page.evaluate(() => {
+    document.getElementById('set-shake').click();
+    document.getElementById('set-flash').click();
+    document.getElementById('set-music').click();
+  });
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('settings toggles apply',
+    inf.settings.shake === false && inf.settings.flash === false && inf.settings.music === false,
+    JSON.stringify(inf.settings));
+
+  check('zero console/page errors', game.errors.length === 0, game.errors.join(' | '));
+} finally {
+  await game.close();
+}
+process.exit(summary() > 0 ? 1 : 0);

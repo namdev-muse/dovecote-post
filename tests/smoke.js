@@ -1,0 +1,187 @@
+// The Dovecote Post v0.1.0 — pure-sim smoke tests: route data
+// integrity, flip/loose rules, named denials, wrong-cote bounce,
+// score/rank, and the seeded depth systems (wind/hawk/seed) on
+// synthetic bound routes. Run: node tests/smoke.js
+import {
+  VERSION, COLOURS, ROUTES, nodeById, junctions, coteFor, createState,
+  cloneState, applyFlip, applyLoose, applyRescue, RESCUE_COST,
+  deliveredCount, scoreFor, rankFor, tipsFor, graphDistance,
+  hawkNodeAt, gustFor, solve, solveTurns,
+} from '../physics.js';
+
+let passed = 0, failed = 0;
+function check(name, cond, extra) {
+  if (cond) { passed++; console.log('  PASS ' + name); }
+  else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
+}
+
+check('version is 0.1.0', VERSION === '0.1.0');
+check('three M1 routes', ROUTES.length === 3);
+check('route ids 1..3', ROUTES.map((r) => r.id).join(',') === '1,2,3');
+
+for (const route of ROUTES) {
+  const ids = new Set(route.nodes.map((n) => n.id));
+  check(`route ${route.id}: node ids unique`, ids.size === route.nodes.length);
+  check(`route ${route.id}: every lane lands on a real node`,
+    route.nodes.every((n) => n.out.every((o) => ids.has(o))));
+  check(`route ${route.id}: junctions have 3-4 lanes`,
+    junctions(route).every((j) => j.out.length >= 3 && j.out.length <= 4));
+  check(`route ${route.id}: budget = par + 3`, route.budget === route.par + 3);
+  check(`route ${route.id}: systems locked at M1`, route.systems === null);
+  for (const p of route.pigeons) {
+    check(`route ${route.id}: ${p.name} has a matching cote and a finite route`,
+      !!coteFor(route, p.colour) && graphDistance(route, p.at, p.colour) < Infinity);
+    check(`route ${route.id}: ${p.name} colour is named`, !!COLOURS[p.colour]);
+  }
+  check(`route ${route.id}: solver certifies par ${route.par}`,
+    solveTurns(route) === route.par, solveTurns(route));
+}
+
+// Flip rules + named denials (free, cost nothing).
+{
+  const route = ROUTES[0];
+  const st = createState(route);
+  const j = junctions(route)[0];
+  const before = st.arrows[j.id];
+  const r = applyFlip(route, st, j.id);
+  check('flip rotates arrow to next lane', r.ok && st.arrows[j.id] === (before + 1) % j.out.length);
+  check('flip is free (no turn spent)', st.turns === 0 && st.flips === 1);
+  check('flip names its destination', r.toName === nodeById(route, r.to).name);
+  const plain = route.nodes.find((n) => n.kind === 'perch');
+  const d1 = applyFlip(route, st, plain.id);
+  check('flip plain perch denied by name', !d1.ok && /plain perch/.test(d1.reason), d1.reason);
+  const cote = route.nodes.find((n) => n.kind === 'cote');
+  const d2 = applyFlip(route, st, cote.id);
+  check('flip cote denied by name', !d2.ok && /cote, not a junction/.test(d2.reason), d2.reason);
+  const d3 = applyFlip(route, st, 'no-such-perch');
+  check('flip unknown perch denied by name', !d3.ok && /No perch called/.test(d3.reason), d3.reason);
+  check('denials cost nothing', st.turns === 0 && st.flips === 1);
+}
+
+// Loose advances everyone one hop; wrong cote bounces by name.
+{
+  const route = ROUTES[0];
+  const st = createState(route);
+  const r = applyLoose(route, st);
+  check('loose costs one turn', r.ok && st.turns === 1);
+  check('loose hops every pigeon one lane',
+    st.pigeons.map((p) => p.at).join(',') === 'jaR0,jaT1',
+    st.pigeons.map((p) => p.at).join(','));
+  // Solver line wins at par with rank S.
+  const st2 = createState(route);
+  for (const a of solve(route)) {
+    if (a.type === 'flip') applyFlip(route, st2, a.node);
+    else applyLoose(route, st2);
+  }
+  check('solver line wins route 1 at par', st2.status === 'won' && st2.turns === route.par);
+  check('rank S at par', rankFor(route, st2) === 'S');
+  check('score positive on win', scoreFor(route, st2) > 1000, scoreFor(route, st2));
+  check('tips bank spare turns', tipsFor(route, st2) === route.budget - route.par);
+  const d = applyLoose(route, st2);
+  check('loose after close denied by name', !d.ok && /round is closed/.test(d.reason), d.reason);
+  const dFlip = applyFlip(route, st2, junctions(route)[0].id);
+  check('flip after close denied by name', !dFlip.ok && /round is closed/.test(dFlip.reason));
+}
+// Wrong-cote bounce: drive route 1 to the approach and loose with
+// the arrow on red — teal must bounce and be named.
+{
+  const route = ROUTES[0];
+  const st = createState(route);
+  // loose, flip both stage-A onward (2 flips each), loose, flip
+  // both stage-B onward, loose -> both at approach; arrow = red.
+  applyLoose(route, st);
+  for (const id of ['jaR0', 'jaT1']) { applyFlip(route, st, id); applyFlip(route, st, id); }
+  applyLoose(route, st);
+  for (const id of ['jbR0', 'jbT1']) { applyFlip(route, st, id); applyFlip(route, st, id); }
+  applyLoose(route, st);
+  check('both birds reach the approach', st.pigeons.every((p) => p.at === 'approach'),
+    st.pigeons.map((p) => p.at).join(','));
+  const r = applyLoose(route, st);
+  const bounce = r.events.find((e) => e.type === 'wrong-cote');
+  check('wrong cote bounces by name', !!bounce && /not Maren's cote/.test(bounce.reason), bounce && bounce.reason);
+  check('bounced bird circles back to approach',
+    st.pigeons.find((p) => p.colour === 'teal').at === 'approach');
+  check('matching bird delivered', deliveredCount(st) === 1);
+}
+// Loose-spam loses at budget.
+{
+  const route = ROUTES[0];
+  const st = createState(route);
+  while (st.status === 'playing') applyLoose(route, st);
+  check('loose-spam loses at budget', st.status === 'lost' && st.turns === route.budget);
+  check('no rank on a loss', rankFor(route, st) === null);
+  check('no tips on a loss', tipsFor(route, st) === 0);
+}
+
+// ---- seeded depth systems on synthetic bound routes ----
+function synthetic(systems) {
+  return {
+    id: 99, name: 'Synthetic', par: 2, budget: 5, systems,
+    nodes: [
+      { id: 'start', kind: 'start', name: 'Start roof', x: 0, z: 0, out: ['mid'] },
+      { id: 'mid', kind: 'perch', name: 'Mid perch', x: 1, z: 0, out: ['coteR'] },
+      { id: 'side', kind: 'perch', name: 'Side perch', x: 1, z: 2, out: ['coteR'] },
+      { id: 'coteR', kind: 'cote', colour: 'red', name: 'Poppy cote', x: 2, z: 0, out: [] },
+    ],
+    pigeons: [{ id: 'pR', colour: 'red', name: 'Poppy', at: 'start' }],
+  };
+}
+{
+  // Wind: gust on turn 1 blows start->mid sideways to side.
+  const route = synthetic({ wind: { gusts: [{ from: 'start', to: 'mid', sideways: 'side', turns: [1] }] } });
+  const st = createState(route);
+  check('gustFor finds the marked gust', !!gustFor(route, 'start', 'mid', 1));
+  check('gustFor ignores other turns', gustFor(route, 'start', 'mid', 2) === null);
+  const r = applyLoose(route, st);
+  check('wind blows pigeon sideways', st.pigeons[0].at === 'side'
+    && r.events[0].type === 'blown' && /gust catches Poppy/.test(r.events[0].reason));
+  applyLoose(route, st);
+  check('blown bird can still deliver', st.status === 'won');
+}
+{
+  // Hawk: patrol sits on mid on turn 1, elsewhere on turn 2.
+  const route = synthetic({ hawk: { patrol: ['mid', 'side'] } });
+  const st = createState(route);
+  check('hawkNodeAt follows patrol', hawkNodeAt(route, st, 1) === 'mid' && hawkNodeAt(route, st, 2) === 'side');
+  const r = applyLoose(route, st);
+  check('hawk scares bird back by name', st.pigeons[0].at === 'start'
+    && r.events[0].type === 'hawk' && /hawk is on Mid perch/.test(r.events[0].reason));
+  applyLoose(route, st);
+  check('bird passes once hawk moves on', st.pigeons[0].at === 'mid');
+}
+{
+  // Seed & tips: rescues spend seed, calm suppresses the hawk,
+  // extra turn extends the budget; denials are named.
+  const route = synthetic({ hawk: { patrol: ['mid'] } });
+  const st = createState(route);
+  const poor = applyRescue(route, st, 'calm');
+  check('rescue without seed denied by name', !poor.ok && /Not enough seed/.test(poor.reason), poor.reason);
+  const bogus = applyRescue(route, st, 'teleport');
+  check('unknown rescue denied by name', !bogus.ok && /No rescue called/.test(bogus.reason));
+  st.seed = 5;
+  const calm = applyRescue(route, st, 'calm');
+  check('calm rescue spends seed', calm.ok && st.seed === 5 - RESCUE_COST.calm);
+  check('calmed hawk does not patrol', hawkNodeAt(route, st, 1) === null);
+  applyLoose(route, st);
+  check('bird lands safely while hawk calmed', st.pigeons[0].at === 'mid');
+  const extra = applyRescue(route, st, 'turn');
+  check('extra-turn rescue extends budget', extra.ok && st.budget === 6 && st.seed === 0);
+}
+{
+  // Interaction: a gust can blow a bird INTO the hawk's node, and
+  // the hawk rule still applies (wind vs hawk timing).
+  const route = synthetic({
+    wind: { gusts: [{ from: 'start', to: 'mid', sideways: 'side', turns: [1] }] },
+    hawk: { patrol: ['side'] },
+  });
+  const st = createState(route);
+  const r = applyLoose(route, st);
+  check('gust into hawk still scares back', st.pigeons[0].at === 'start' && r.events[0].type === 'hawk');
+  // Clone independence.
+  const c = cloneState(st);
+  c.pigeons[0].at = 'mid';
+  check('cloneState is independent', st.pigeons[0].at === 'start');
+}
+
+console.log(`smoke: ${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);
