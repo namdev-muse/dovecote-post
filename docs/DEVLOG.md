@@ -1,5 +1,25 @@
 # Devlog — The Dovecote Post
 
+## v0.4.0 — M4 depth systems bind (2026-12-16)
+
+The sealed pages open, one at a time, then combined. **Wind**
+(Routes 5–6): a teal-ribboned lane gusts on named turns and blows
+a bird sideways onto the cross perch — the optimal line on the
+teach route re-routes to dodge it. **The hawk** (Route 7): an
+authored slate-brown raptor patrols named perches one turn at a
+time, always perched where the next Loose would meet it, red ring
+and amber eyes; landing on it scares a bird back by name, and the
+optimal line waits it out. **Seed & tips** bank on every route:
+spare turns become seed (once per route per improvement, so the
+tin can't be farmed), spent on calming the hawk for a Loose (2)
+or an extra turn (3). Routes 8/10/12 bind wind+hawk together —
+waiting out one system costs the turns the other prices, and
+yesterday's speed buys today's rescue. Pars re-certified by the
+exact solver (5,6,6,7 / 6,7,7,8 / 6,8,9,10); ablations prove each
+system changes optimal play (wind 6 vs 5, hawk 7 vs 6, both 10 vs
+9). Post-card chips are live telegraphs now, perch buttons warn
+"GUST next!" / "HAWK there!", and every denial still names itself.
+
 ## v0.3.0 — M3 feel & juice (2026-12-16)
 
 The core verb gets its game feel. Flipping a perch now winds the
