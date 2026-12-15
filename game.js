@@ -1,4 +1,4 @@
-// The Dovecote Post v0.3.0 — 3D dawn-village pigeon-post routing
+// The Dovecote Post v0.4.0 — 3D dawn-village pigeon-post routing
 // puzzle (Three.js 0.160.0, pinned CDN, no build step).
 // Flip junction perches (free), Loose the flock one hop per turn,
 // deliver every letter to its matching cote before the dawn bell.
@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import {
   VERSION, COLOURS, ROUTES, nodeById, junctions, createState,
-  applyFlip, applyLoose, deliveredCount, scoreFor, rankFor, outgoing,
+  applyFlip, applyLoose, applyRescue, RESCUE_COST, tipsFor,
+  hawkNodeAt, gustFor, deliveredCount, scoreFor, rankFor, outgoing,
 } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ const easeOutBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1,
 
 // ---------- save ----------
 const SAVE_KEY = 'dovecote-post-save-v1';
-let save = { unlocked: 1, best: {}, settings: { volume: 80, shake: true, flash: true, music: true, muted: false } };
+let save = { unlocked: 1, best: {}, seed: 0, tipsBanked: {}, settings: { volume: 80, shake: true, flash: true, music: true, muted: false } };
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) save = { ...save, ...JSON.parse(raw), settings: { ...save.settings, ...(JSON.parse(raw).settings || {}) } };
@@ -110,6 +111,9 @@ const Audio_ = {
   win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', gain: 0.12, delay: i * 0.13 })); this.bell(); },
   lose() { [392, 330, 262].forEach((f, i) => this.tone(f, 0.42, { type: 'triangle', gain: 0.1, delay: i * 0.18 })); },
   hover() { this.tone(840, 0.04, { gain: 0.025 }); },
+  gust() { this.noise(0.5, { gain: 0.14, freq: 900 }); this.noise(0.35, { gain: 0.1, freq: 1600, delay: 0.08 }); },
+  screech() { this.tone(2100, 0.32, { type: 'sawtooth', gain: 0.05, slide: 1300 }); this.tone(2600, 0.22, { type: 'sawtooth', gain: 0.035, slide: 1700, delay: 0.1 }); },
+  seed() { [1560, 1980, 2340].forEach((f, i) => this.tone(f, 0.16, { type: 'triangle', gain: 0.07, delay: i * 0.07 })); },
   startMusic() {
     if (this.musicTimer) return;
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33];
@@ -477,6 +481,65 @@ function makePigeon(colourHex) {
   return grp;
 }
 
+// The hawk: slate-brown raptor, hooked beak, barred tail, amber
+// eyes — readable as a threat in one still frame (M4).
+function makeHawk() {
+  const grp = new THREE.Group();
+  grp.rotation.order = 'YXZ';
+  const brown = new THREE.MeshStandardMaterial({ color: 0x6b4a35, roughness: 0.85 });
+  const darkBrown = new THREE.MeshStandardMaterial({ color: 0x4a3226, roughness: 0.9 });
+  const creamBreast = new THREE.MeshStandardMaterial({ color: 0xe8d9b8, roughness: 0.9 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 14), brown);
+  body.scale.set(1.3, 0.95, 0.85); body.castShadow = true;
+  grp.add(body);
+  const breast = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), creamBreast);
+  breast.position.set(0.26, -0.1, 0); breast.scale.set(1, 0.95, 0.8);
+  grp.add(breast);
+  const head = new THREE.Group();
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), darkBrown);
+  skull.castShadow = true; head.add(skull);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 8),
+    new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.5 }));
+  beak.rotation.z = -Math.PI / 2 - 0.5; // hooked down
+  beak.position.set(0.26, -0.08, 0); head.add(beak);
+  for (const sd of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffb52e, emissive: 0x8a5200, emissiveIntensity: 0.7 }));
+    eye.position.set(0.12, 0.07, sd * 0.16); head.add(eye);
+    const brow = box(0.2, 0.05, 0.06, darkBrown, 0.12, 0.16, sd * 0.15, false);
+    brow.rotation.x = sd * 0.5; head.add(brow);
+  }
+  head.position.set(0.5, 0.34, 0);
+  grp.add(head);
+  grp.userData.head = head;
+  for (let i = 0; i < 3; i++) { // barred fan tail
+    const bar = box(0.55, 0.05, 0.16, i % 2 ? creamBreast : darkBrown, -0.62, 0.08, (i - 1) * 0.17);
+    bar.rotation.z = 0.32; bar.rotation.y = (i - 1) * 0.22;
+    grp.add(bar);
+  }
+  const wings = [];
+  for (const sd of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0.02, 0.24, sd * 0.22);
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), brown);
+    wing.scale.set(1.25, 0.14, 0.7);
+    wing.position.set(-0.1, 0, sd * 0.44);
+    wing.castShadow = true;
+    pivot.add(wing);
+    const tip = box(0.5, 0.04, 0.3, darkBrown, -0.28, 0, sd * 0.85);
+    pivot.add(tip);
+    grp.add(pivot);
+    wings.push({ pivot, side: sd });
+  }
+  grp.userData.wings = wings;
+  for (const sd of [-1, 1]) { // yellow talons gripping the perch
+    grp.add(cyl(0.03, 0.03, 0.24,
+      new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.6 }),
+      0.08, -0.46, sd * 0.13, 6));
+  }
+  return grp;
+}
+
 // Ambient circling pigeons around the tower.
 const ambientBirds = [];
 for (let i = 0; i < 3; i++) {
@@ -544,7 +607,9 @@ let busy = false;
 let flights = []; // {pigeonId, points:[Vector3], t, dur, onDone, kind}
 let trauma = 0;
 let elapsed = 0;
-const feel = { flips: 0, swings: 0, settles: 0, takeoffs: 0, landings: 0, deliveries: 0, wrongCotes: 0, denials: 0, bellTolls: 0 };
+const feel = { flips: 0, swings: 0, settles: 0, takeoffs: 0, landings: 0, deliveries: 0, wrongCotes: 0, denials: 0, bellTolls: 0, gusts: 0, hawkScares: 0, rescues: 0 };
+let hawkView = null; // {grp, ring, label, target:Vector3}
+let gustViews = []; // {gust, mat, chevrons}
 // Per-route camera framing: target from route bounds, eased in pose.
 const camFrame = { cx: 0.5, dist: 21, tx: 0.5, tdist: 21, push: 1 };
 
@@ -674,8 +739,52 @@ function buildRouteScene() {
     routeGroup.add(bird);
     pigeonViews.set(p.id, bird);
   }
+  // M4 depth systems in the world: gust ribbons on marked lanes,
+  // the hawk perched where it will sit on the next Loose.
+  gustViews = [];
+  const gusts = (route.systems && route.systems.wind && route.systems.wind.gusts) || [];
+  for (const g of gusts) {
+    const from = nodeViews.get(g.from).pos;
+    const to = nodeViews.get(g.to).pos;
+    const side = nodeViews.get(g.sideways).pos;
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x17808a, emissive: 0x0d5a62, emissiveIntensity: 0.35,
+      roughness: 0.4, transparent: true, opacity: 0.75,
+    });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(laneCurve(from, to), 20, 0.075, 6), mat);
+    routeGroup.add(tube);
+    const mid = laneCurve(from, to).getPoint(0.5);
+    const chevrons = [];
+    for (let i = 0; i < 3; i++) {
+      const chev = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.44, 4), MAT.teal);
+      const p0 = mid.clone().lerp(side.clone().add(new THREE.Vector3(0, 0.42, 0)), 0.18 + i * 0.2);
+      chev.position.copy(p0);
+      const dir = side.clone().sub(mid).normalize();
+      chev.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      routeGroup.add(chev);
+      chevrons.push(chev);
+    }
+    const label = makeLabel(`≋ gust turns ${g.turns.join(' · ')}`, { scale: 0.78, fg: '#0d5a62' });
+    label.position.set(from.x, from.y + 2.0, from.z);
+    routeGroup.add(label);
+    gustViews.push({ gust: g, mat, chevrons });
+  }
+  hawkView = null;
+  if (route.systems && route.systems.hawk) {
+    const grp = makeHawk();
+    grp.scale.setScalar(1.18);
+    routeGroup.add(grp);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.06, 8, 28),
+      new THREE.MeshStandardMaterial({ color: 0xa93226, emissive: 0x6e1a10, emissiveIntensity: 0.6, roughness: 0.4 }));
+    ring.rotation.x = Math.PI / 2;
+    routeGroup.add(ring);
+    const label = makeLabel('HAWK', { scale: 0.85, fg: '#a93226' });
+    routeGroup.add(label);
+    hawkView = { grp, ring, label, target: new THREE.Vector3() };
+  }
   scene.add(routeGroup);
   syncArrows(true);
+  syncSystemsVisual(true);
   // Frame this route: wider/taller rounds sit further back.
   const xs = route.nodes.map((n) => n.x);
   const rowZs = route.nodes.filter((n) => n.kind === 'cote' || n.kind === 'start').map((n) => n.z);
@@ -754,6 +863,33 @@ function syncArrows(snap = false) {
   }
 }
 
+// ---- M4 system telegraphs: where the hawk sits / which lane
+// gusts on the NEXT Loose. Preview of committed rules, no oracle.
+function hawkNextId() { return hawkNodeAt(route, state, state.turns + 1); }
+function gustActiveNext(g) { return g.turns.includes(state.turns + 1); }
+function syncSystemsVisual(snap = false) {
+  for (const gv of gustViews) {
+    const active = gustActiveNext(gv.gust) && state.status === 'playing';
+    gv.mat.emissiveIntensity = active ? 1.1 : 0.3;
+    gv.mat.opacity = active ? 1 : 0.55;
+    for (const c of gv.chevrons) c.scale.setScalar(active ? 1.35 : 0.9);
+  }
+  if (hawkView) {
+    const id = hawkNextId();
+    const show = !!id && state.status === 'playing';
+    hawkView.grp.visible = show;
+    hawkView.ring.visible = show;
+    hawkView.label.visible = show;
+    if (show) {
+      const pos = nodeViews.get(id).pos;
+      hawkView.target.copy(pos).add(new THREE.Vector3(0.42, 0.78, 0.5)); // offset so a waiting pigeon stays readable
+      if (snap) hawkView.grp.position.copy(hawkView.target);
+      hawkView.ring.position.copy(pos).add(new THREE.Vector3(0, 0.1, 0));
+      hawkView.label.position.copy(pos).add(new THREE.Vector3(0, 2.05, 0));
+    }
+  }
+}
+
 // ---------- UI ----------
 let toastTimer = null;
 function toast(msg, ms = 2600, shake = false) {
@@ -814,8 +950,8 @@ function refreshMenu() {
     : `Post book — ${done} of ${ROUTES.length} routes delivered this morning.`;
   const takings = ROUTES.reduce((sum, r) => sum + (save.best[r.id] ? save.best[r.id].score : 0), 0);
   $('menu-stats').textContent = takings === 0
-    ? "This morning's takings — the tin waits on your first delivery."
-    : `This morning's takings — ${takings} pts in the tin.`;
+    ? `This morning's takings — the tin waits on your first delivery. Seed tin: ${save.seed}.`
+    : `This morning's takings — ${takings} pts. Seed tin: ${save.seed} (fast rounds bank tips; calm a hawk for 2, an extra turn for 3).`;
   const cards = $('route-cards');
   cards.innerHTML = '';
   let lastAct = null;
@@ -837,7 +973,7 @@ function refreshMenu() {
       <span><span class="route-name">${locked ? 'Sealed route' : r.name}</span><br>
       <span class="route-meta">${locked
         ? 'Deliver the route before to unseal this page.'
-        : `${r.pigeons.length} letters · par ${r.par} turns · budget ${r.budget}${best ? ` · best ${best.score} pts in ${best.turns}` : ''}`}</span></span>
+        : `${r.pigeons.length} letters · par ${r.par} turns · budget ${r.budget}${r.systems ? ` · ${[r.systems.wind ? '≋ wind' : '', r.systems.hawk ? 'hawk' : ''].filter(Boolean).join(' + ')}` : ''}${best ? ` · best ${best.score} pts in ${best.turns}` : ''}`}</span></span>
       <span class="route-rank">${best ? best.rank : ''}</span>`;
     btn.addEventListener('click', () => { Audio_.ensure(); startLevel(r.id); });
     btn.addEventListener('mouseenter', () => Audio_.hover());
@@ -882,6 +1018,29 @@ function refreshHUD() {
       <span class="where">${where}</span>${p.delivered ? '<span class="stamp">✓</span>' : ''}`;
     rows.appendChild(row);
   }
+  // M4 chips: live telegraphs for the next Loose.
+  const sys = route.systems || {};
+  const windChip = $('chip-wind'); const hawkChip = $('chip-hawk'); const seedChip = $('chip-seed');
+  if (sys.wind) {
+    const g = sys.wind.gusts[0];
+    windChip.textContent = gustActiveNext(g)
+      ? `≋ Gust NEXT turn — ${nodeById(route, g.from).name}`
+      : `≋ Wind — gusts turns ${g.turns.join('·')}`;
+    windChip.className = 'chip chip-live' + (gustActiveNext(g) ? ' chip-alert' : '');
+  } else { windChip.textContent = '≋ Wind — calm route'; windChip.className = 'chip'; }
+  if (sys.hawk) {
+    const hn = hawkNextId();
+    hawkChip.textContent = state.hawkCalmTurns > 0
+      ? 'Hawk — calmed for next Loose'
+      : `Hawk next: ${nodeById(route, hn).name}`;
+    hawkChip.className = 'chip chip-live' + (state.hawkCalmTurns > 0 ? '' : ' chip-alert');
+  } else { hawkChip.textContent = 'Hawk — none here'; hawkChip.className = 'chip'; }
+  seedChip.textContent = `Seed tin: ${state.seed}`;
+  seedChip.className = 'chip chip-live';
+  $('btn-calm').textContent = `Calm hawk · ${RESCUE_COST.calm} seed (C)`;
+  $('btn-calm').classList.toggle('cant-afford', !sys.hawk || state.seed < RESCUE_COST.calm || state.hawkCalmTurns > 0);
+  $('btn-extra-turn').textContent = `Extra turn · ${RESCUE_COST.turn} seed (E)`;
+  $('btn-extra-turn').classList.toggle('cant-afford', state.seed < RESCUE_COST.turn);
   // Perch buttons.
   const perchRow = $('perch-row');
   perchRow.innerHTML = '';
@@ -891,8 +1050,10 @@ function refreshHUD() {
     btn.type = 'button';
     btn.className = 'perch-btn' + (selectedJunction === j.id ? ' selected' : '');
     btn.dataset.nodeId = j.id;
-    const laneTag = dest.id.startsWith('cross') ? ' · cross hop'
+    let laneTag = dest.id.startsWith('cross') ? ' · cross hop'
       : dest.id.startsWith('home') ? ' · home!' : '';
+    if (gustFor(route, j.id, dest.id, state.turns + 1)) laneTag += ' · ≋ GUST next!';
+    if (hawkNextId() === dest.id) laneTag += ' · HAWK there!';
     const destLabel = dest.name.replace(/^Home to /, '⌂ ').replace(/^Cross to /, '⇄ ');
     btn.innerHTML = `<span class="perch-key">${i < 9 ? i + 1 : i === 9 ? 0 : '·'}</span><span class="perch-name">${j.name}</span>
       <span class="perch-dest">➤ ${destLabel}${laneTag}</span>`;
@@ -907,6 +1068,7 @@ function refreshHUD() {
   // at least one bird would reach its cote this turn.
   const anyHome = state.pigeons.some((p) => !p.delivered
     && outgoing(route, state, p.at)
+    && !gustFor(route, p.at, outgoing(route, state, p.at), state.turns + 1)
     && nodeById(route, outgoing(route, state, p.at)).kind === 'cote'
     && nodeById(route, outgoing(route, state, p.at)).colour === p.colour);
   $('btn-loose').classList.toggle('pulse', anyHome && state.status === 'playing');
@@ -931,6 +1093,7 @@ function refreshSelection() {
 function startLevel(id) {
   route = ROUTES.find((r) => r.id === id) || ROUTES[0];
   state = createState(route);
+  state.seed = save.seed; // the tin travels with the postkeeper
   flights = [];
   busy = false;
   selectedJunction = junctions(route)[0].id;
@@ -973,6 +1136,32 @@ function flipJunction(nodeId) {
   }
   const btn = document.querySelector(`.perch-btn[data-node-id="${nodeId}"]`);
   if (btn) { btn.classList.remove('flipped'); void btn.offsetWidth; btn.classList.add('flipped'); }
+  return r;
+}
+function rescue(kind) {
+  if (screen !== 'playing' || busy) return { ok: false, reason: 'busy' };
+  const r = applyRescue(route, state, kind);
+  if (!r.ok) {
+    feel.denials += 1;
+    Audio_.denial();
+    toast(r.reason, 2600, true);
+    const btn = $(kind === 'calm' ? 'btn-calm' : 'btn-extra-turn');
+    if (btn) { btn.classList.remove('wiggle'); void btn.offsetWidth; btn.classList.add('wiggle'); }
+    return r;
+  }
+  save.seed = state.seed; // spent seed is spent, restage or not
+  persist();
+  feel.rescues += 1;
+  Audio_.seed();
+  syncSystemsVisual();
+  refreshHUD();
+  if (kind === 'calm') {
+    toast('Seed scattered — the hawk stoops to feed and leaves the next Loose alone.');
+    pop('Hawk calmed ✓', new THREE.Vector3(camFrame.cx, 6.2, 0), '#17808a');
+  } else {
+    toast(`Seed spent — the bell waits one more turn (budget ${state.budget}).`);
+    pop('+1 turn ✓', new THREE.Vector3(camFrame.cx, 6.2, 0), '#17808a');
+  }
   return r;
 }
 function loose() {
@@ -1051,6 +1240,16 @@ function finishLoose() {
   if (state.lastEvents.some((e) => e.type === 'wrong-cote' || e.type === 'hawk')) {
     Audio_.wrong(); addTrauma(0.1);
   }
+  for (const ev of state.lastEvents.filter((e) => e.type === 'blown')) {
+    feel.gusts += 1;
+    const view = nodeViews.get(ev.to);
+    spawnPulse(view.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0x17808a, 3.0, 0.7);
+    pop('Gust! ≋', view.pos.clone().add(new THREE.Vector3(0, 1.35, 0)), '#0d5a62');
+  }
+  if (state.lastEvents.some((e) => e.type === 'blown')) Audio_.gust();
+  const hawkEvents = state.lastEvents.filter((e) => e.type === 'hawk');
+  if (hawkEvents.length) { feel.hawkScares += hawkEvents.length; Audio_.screech(); }
+  syncSystemsVisual();
   if (notes.length) toast(notes.join(' '), 3400);
   else clearToast(); // no stale refusal hanging over a clean turn
   // Dawn-bell pressure: toll as the last turns close in.
@@ -1071,6 +1270,14 @@ function finishLoose() {
       save.best[route.id] = { score, rank, turns: state.turns };
     }
     save.unlocked = Math.max(save.unlocked, Math.min(ROUTES.length, route.id + 1));
+    // Seed & tips: spare turns bank as seed, once per route per
+    // improvement — replaying a mastered route cannot farm the tin.
+    const tips = tipsFor(route, state);
+    const alreadyBanked = save.tipsBanked[route.id] || 0;
+    const banked = Math.max(0, tips - alreadyBanked);
+    save.tipsBanked[route.id] = Math.max(alreadyBanked, tips);
+    save.seed += banked;
+    state.seed = save.seed;
     persist();
     Audio_.win();
     flashScreen();
@@ -1085,7 +1292,8 @@ function finishLoose() {
     $('complete-rank').textContent = rank;
     $('complete-text').textContent =
       `Every letter home in ${state.turns} turns (par ${route.par}, budget ${state.budget}) ` +
-      `with ${state.flips} flips. Score ${score} pts${prevBest && prevBest.score >= score ? ` · best ${prevBest.score} pts` : ' · a new best for the post book!'}`;
+      `with ${state.flips} flips. Score ${score} pts${prevBest && prevBest.score >= score ? ` · best ${prevBest.score} pts` : ' · a new best for the post book!'}` +
+      (banked > 0 ? ` Tips banked: +${banked} seed (tin: ${save.seed}).` : ` Seed tin: ${save.seed}.`);
     $('btn-next').textContent = route.id < ROUTES.length ? 'Next route' : 'Back to the post office';
     setTimeout(() => showScreen('complete'), 650);
   } else if (state.status === 'lost') {
@@ -1139,6 +1347,8 @@ document.addEventListener('keydown', (ev) => {
     else if (key === 'ArrowRight' || key === 'ArrowDown') { ev.preventDefault(); moveSelection(1); }
     else if (key === 'ArrowLeft' || key === 'ArrowUp') { ev.preventDefault(); moveSelection(-1); }
     else if (key === 'r' || key === 'R') restage();
+    else if (key === 'c' || key === 'C') { Audio_.ensure(); rescue('calm'); }
+    else if (key === 'e' || key === 'E') { Audio_.ensure(); rescue('turn'); }
     else if (key === 'p' || key === 'P' || key === 'Escape') showScreen('paused');
     else if (/^[1-9]$/.test(key)) {
       const j = junctions(route)[Number(key) - 1];
@@ -1184,13 +1394,27 @@ $('btn-replay').addEventListener('click', () => startLevel(route.id));
 $('btn-menu-complete').addEventListener('click', () => showScreen('menu'));
 $('btn-retry').addEventListener('click', () => startLevel(route.id));
 $('btn-menu-gameover').addEventListener('click', () => showScreen('menu'));
-for (const [chip, msg] of [
-  ['chip-wind', 'Wind — a sealed page. Later, gusts will blow birds sideways off marked lanes.'],
-  ['chip-hawk', 'Hawk — a sealed page. Later, a patrol perch will scare birds back the way they came.'],
-  ['chip-seed', 'Seed & tips — a sealed page. Later, fast rounds will bank seed for rescues.'],
-]) {
-  $(chip).addEventListener('click', () => { Audio_.ensure(); Audio_.denial(); feel.denials += 1; toast(msg, 2600, true); });
+for (const chip of ['chip-wind', 'chip-hawk', 'chip-seed']) {
+  $(chip).addEventListener('click', () => {
+    Audio_.ensure(); Audio_.hover();
+    const sys = route.systems || {};
+    let msg;
+    if (chip === 'chip-wind') {
+      msg = sys.wind
+        ? `Wind: the teal-ribboned lane from ${nodeById(route, sys.wind.gusts[0].from).name} gusts on turns ${sys.wind.gusts[0].turns.join(', ')} — a bird flying it then is blown sideways to ${nodeById(route, sys.wind.gusts[0].sideways).name}.`
+        : 'Wind: no gusts on this route — the ribbons first fly on Route 5.';
+    } else if (chip === 'chip-hawk') {
+      msg = sys.hawk
+        ? `Hawk patrol: ${sys.hawk.patrol.map((id) => nodeById(route, id).name).join(' → ')}, one perch a turn. Landing on it scares a bird back. Calm it for ${RESCUE_COST.calm} seed (C).`
+        : 'Hawk: none patrols this route — it first stoops on Route 7.';
+    } else {
+      msg = `Seed & tips: spare turns on a win bank as seed (tin: ${state.seed}). Spend ${RESCUE_COST.calm} to calm the hawk for a turn (C), ${RESCUE_COST.turn} for an extra turn (E).`;
+    }
+    toast(msg, 4200);
+  });
 }
+$('btn-calm').addEventListener('click', () => { Audio_.ensure(); rescue('calm'); });
+$('btn-extra-turn').addEventListener('click', () => { Audio_.ensure(); rescue('turn'); });
 function syncSettings() {
   $('set-volume').value = save.settings.volume;
   $('set-shake').checked = save.settings.shake;
@@ -1395,6 +1619,20 @@ function animate() {
     const flap = Math.sin(t * 15 + ab.phase) * 0.7;
     for (const w of ab.bird.userData.wings) w.pivot.rotation.x = w.side * (0.1 + flap);
   }
+  // Hawk settles onto its next perch; gust ribbons breathe.
+  if (hawkView && hawkView.grp.visible) {
+    hawkView.grp.position.lerp(hawkView.target, Math.min(1, dt * 3.2));
+    hawkView.grp.position.y += Math.sin(t * 2.2) * 0.0015;
+    hawkView.grp.rotation.y = Math.sin(t * 0.7) * 0.35 - 0.4;
+    if (hawkView.grp.userData.head) hawkView.grp.userData.head.rotation.y = Math.sin(t * 1.7) * 0.5;
+    for (const w of hawkView.grp.userData.wings) {
+      w.pivot.rotation.x = w.side * (0.14 + Math.sin(t * 2.2) * 0.06); // half-mantled
+    }
+    hawkView.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.07);
+  }
+  for (const gv of gustViews) {
+    if (gustActiveNext(gv.gust)) gv.mat.emissiveIntensity = 0.95 + Math.sin(t * 6) * 0.35;
+  }
   // Clouds, smoke, flags, feathers.
   for (const cloud of clouds) {
     cloud.position.x += dt * 0.32;
@@ -1478,6 +1716,12 @@ window.__dovecote = {
       selected: selectedJunction,
       settings: { ...save.settings },
       unlocked: save.unlocked,
+      seed: state.seed,
+      hawkNext: hawkNextId(),
+      hawkCalmTurns: state.hawkCalmTurns,
+      gustNext: (route.systems && route.systems.wind)
+        ? route.systems.wind.gusts.some((g) => gustActiveNext(g)) : false,
+      systems: route.systems ? Object.keys(route.systems) : [],
     };
   },
   startLevel(id) { startLevel(id); },
@@ -1485,4 +1729,5 @@ window.__dovecote = {
   flipIndex(i) { const j = junctions(route)[i]; return j ? flipJunction(j.id) : { ok: false }; },
   loose() { return loose(); },
   restage() { restage(); },
+  rescue(kind) { return rescue(kind); },
 };

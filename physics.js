@@ -1,4 +1,4 @@
-// The Dovecote Post v0.3.0 — pure simulation. No DOM, no canvas,
+// The Dovecote Post v0.4.0 — pure simulation. No DOM, no canvas,
 // no Math.random: the same flips always fly the same route.
 //
 // One readable verb: flip a junction perch. Pigeons carrying
@@ -13,8 +13,10 @@
 // turn is spent). Arrows show only where a lane points now —
 // never which flips to make (no oracle).
 //
-// Depth systems are seeded at M1: defined and unit-tested here,
-// locked in the UI as "?" chips (sealed pages), binding at M4.
+// Depth systems bind at M4 (seeded + unit-tested at M1): wind
+// routes 5/6, hawk routes 7/9/11, wind+hawk combined 8/10/12,
+// seed & tips bank on every route. Telegraphs in the view name
+// the next turn's gust/hawk perch — preview, never an oracle.
 //   (a) Wind — marked gust lanes: on named turns a pigeon flying
 //       a gust lane is blown sideways to a named node instead.
 //   (b) Hawk — a patrol node that moves each turn; a pigeon that
@@ -26,7 +28,7 @@
 // hawk or straight into it, waiting out the hawk costs the turns
 // tips price, and seed rescues are bought with yesterday's speed.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const COLOURS = {
   red:   { name: 'poppy-red',  hex: '#c0392b' },
@@ -53,7 +55,7 @@ export const COLOURS = {
 // arrives: birds for other cotes bounce back to it, so deliveries
 // are sequenced flip by flip.
 function buildRoute({ id, name, act = 'Dawn over the village', par, hint, birds,
-  stages = 2, stagger = false, broken = [], splitApproach = false }) {
+  stages = 2, stagger = false, broken = [], splitApproach = false, systems = null }) {
   // birds: [{colour, name, startName, z, perchNames:[...],
   //          startStage (0 roof, 1..stages junction), arrows:[..]}]
   // broken: ['birdIdx:stageIdx'] — that junction's onward wire is
@@ -108,7 +110,7 @@ function buildRoute({ id, name, act = 'Dawn over the village', par, hint, birds,
   });
   return {
     id, name, act, par, budget: par + 3,
-    systems: null, hint, nodes,
+    systems, hint, nodes,
     pigeons: birds.map((b, i) => ({
       id: `p${b.tag}`, colour: b.colour, name: b.name,
       at: (b.startStage || (stagger && i === 0 ? 1 : 0)) > 0
@@ -160,8 +162,9 @@ export const ROUTES = [
   }),
   // ---- Act II: Market bells (rest beat opens the act) ----
   buildRoute({
-    id: 5, name: 'Chapel Rest', act: 'Market bells', par: 5, stages: 2,
-    hint: 'A breather after the market rush: Poppy is already out, and some arrows were left pointing kindly. Check each one — kind is not the same as right.',
+    id: 5, name: 'Gusts over the Chapel', act: 'Market bells', par: 6, stages: 2,
+    systems: { wind: { gusts: [{ from: 'jbR0', to: 'approach', sideways: 'crossbR0', turns: [2, 5, 8] }] } },
+    hint: 'New page: WIND. The teal-ribboned lane from the tower perch gusts on turns 2, 5 and 8 — a bird flying it then is blown sideways onto the cross perch. Cross her yourself first, or ride the gust and pay for it.',
     birds: [
       B('red', 'Poppy', "Miller's roof", 3.6, ['Chapel perch', 'Tower perch'], { startStage: 1, arrows: [2, 0] }),
       B('teal', 'Maren', "Smith's roof", 0, ['Forge perch', 'Bell-frame perch'], { arrows: [0, 1] }),
@@ -169,9 +172,10 @@ export const ROUTES = [
     ],
   }),
   buildRoute({
-    id: 6, name: 'The Broken Wire', act: 'Market bells', par: 6, stages: 2,
+    id: 6, name: 'The Broken Wire', act: 'Market bells', par: 7, stages: 2,
     broken: ['0:1'],
-    hint: "The onward wire from Poppy's laundry perch is down — no lane leads to the approach from her row. Cross wires are not just traps today; one of them is the road.",
+    systems: { wind: { gusts: [{ from: 'jbT1', to: 'approach', sideways: 'crossbT1', turns: [3, 6, 9] }] } },
+    hint: "The onward wire from Poppy's laundry perch is down, so she must cross rows — and Maren's awning lane gusts on turns 3, 6 and 9. The cross road and the gust road are the same road today; mind the turn you take it.",
     birds: [
       B('red', 'Poppy', "Baker's roof", 3.6, ['Chimney perch', 'Laundry perch']),
       B('teal', 'Maren', "Chandler's roof", 0, ['Gable perch', 'Awning perch']),
@@ -179,8 +183,9 @@ export const ROUTES = [
     ],
   }),
   buildRoute({
-    id: 7, name: 'Two Already Out', act: 'Market bells', par: 6, stages: 2,
-    hint: 'Poppy and Wren left before first light and wait a hop ahead. The flock still moves together — a head start is a timing problem, not a gift.',
+    id: 7, name: 'Two Already Out', act: 'Market bells', par: 7, stages: 2,
+    systems: { hawk: { patrol: ['jaR0', 'approach', 'jbR0'] } },
+    hint: 'New page: the HAWK. It patrols kiln perch → dovecote approach → glaze perch, one perch a turn, and scares back any bird that lands on it. It sits on the approach on turns 2, 5 and 8 — or spend 2 seed to calm it for a turn.',
     birds: [
       B('red', 'Poppy', "Potter's roof", 4.8, ['Kiln perch', 'Glaze perch'], { startStage: 1 }),
       B('amber', 'Bram', "Cooper's roof", 1.6, ['Orchard perch', 'Vine perch']),
@@ -189,9 +194,13 @@ export const ROUTES = [
     ],
   }),
   buildRoute({
-    id: 8, name: 'Crossed Wires', act: 'Market bells', par: 7, stages: 3,
+    id: 8, name: 'Crossed Wires', act: 'Market bells', par: 8, stages: 3,
     broken: ['1:0'],
-    hint: "Bram's first onward wire is down, so his round starts with a cross into Maren's row. Three rows of perches, and the arrows start scrambled — read, then loose.",
+    systems: {
+      wind: { gusts: [{ from: 'jbR0', to: 'jcR0', sideways: 'crossbR0', turns: [3, 6, 9] }] },
+      hawk: { patrol: ['jaR0', 'approach', 'jbR0'] },
+    },
+    hint: "Wind and hawk together: Poppy's tower lane gusts sideways on turns 3, 6 and 9 while the hawk works mill perch → approach → tower perch. Waiting out one costs turns the other prices — Bram's broken wire still forces his cross.",
     birds: [
       B('red', 'Poppy', "Miller's roof", 3.6, ['Mill perch', 'Tower perch', 'Spire perch'], { arrows: [1, 0, 0] }),
       B('amber', 'Bram', "Cooper's roof", 0, ['Bell-frame perch', 'Chapel perch', 'Vine perch'], { arrows: [0, 1, 0] }),
@@ -200,9 +209,10 @@ export const ROUTES = [
   }),
   // ---- Act III: The bell-tower round (rest beat opens the act) ----
   buildRoute({
-    id: 9, name: 'Twin Approaches', act: 'The bell-tower round', par: 5, stages: 2,
+    id: 9, name: 'Twin Approaches', act: 'The bell-tower round', par: 6, stages: 2,
     splitApproach: true,
-    hint: 'Two approach perches today — sunrise and shady — so two letters can come home on the same Loose. Mind which approach serves which bird.',
+    systems: { hawk: { patrol: ['jaR0', 'approachB', 'jbR0'] } },
+    hint: 'Two approach perches — sunrise and shady — but the hawk patrols chimney perch → shady approach → laundry perch. The shady queue waits on turns 2 and 5, or 2 seed calms the hawk and both letters come home together.',
     birds: [
       B('red', 'Poppy', "Baker's roof", 4.8, ['Chimney perch', 'Laundry perch']),
       B('teal', 'Maren', "Chandler's roof", 1.6, ['Gable perch', 'Awning perch']),
@@ -211,9 +221,13 @@ export const ROUTES = [
     ],
   }),
   buildRoute({
-    id: 10, name: "Wren's Detour", act: 'The bell-tower round', par: 7, stages: 2,
+    id: 10, name: "Wren's Detour", act: 'The bell-tower round', par: 8, stages: 2,
     broken: ['3:0'],
-    hint: "Wren's first onward wire is down — her round begins across Poppy's row, and every shared perch after that serves two birds in turn.",
+    systems: {
+      wind: { gusts: [{ from: 'jbR0', to: 'approach', sideways: 'crossbR0', turns: [3, 7] }] },
+      hawk: { patrol: ['jaR0', 'approach', 'jbR0'] },
+    },
+    hint: "Wren's first wire is down, Poppy's glaze lane gusts on turns 3 and 7, and the hawk holds the approach on turns 2, 5 and 8. Every shared perch serves two birds — and two systems — in turn.",
     birds: [
       B('red', 'Poppy', "Potter's roof", 4.8, ['Kiln perch', 'Glaze perch']),
       B('teal', 'Maren', "Tailor's roof", 1.6, ['Button perch', 'Awning perch']),
@@ -222,8 +236,9 @@ export const ROUTES = [
     ],
   }),
   buildRoute({
-    id: 11, name: 'The Whole Village', act: 'The bell-tower round', par: 8, stages: 3,
-    hint: 'Four birds, three rows of perches each, nobody out yet. The approach queue is the whole puzzle now — who waits, who bounces, who comes home.',
+    id: 11, name: 'The Whole Village', act: 'The bell-tower round', par: 9, stages: 3,
+    systems: { hawk: { patrol: ['approach', 'jcP3', 'jbR0'] } },
+    hint: 'Four birds, three rows each, and the hawk opens on the dovecote approach itself (turns 1, 4, 7, 10). The queue is the puzzle: who waits, who bounces, who pays seed to calm the sky.',
     birds: [
       B('red', 'Poppy', "Baker's roof", 4.8, ['Chimney perch', 'Laundry perch', 'Tower perch']),
       B('teal', 'Maren', "Chandler's roof", 1.6, ['Gable perch', 'Awning perch', 'Chapel perch']),
@@ -232,9 +247,13 @@ export const ROUTES = [
     ],
   }),
   buildRoute({
-    id: 12, name: 'Dawn Bell Round', act: 'The bell-tower round', par: 9, stages: 3,
+    id: 12, name: 'Dawn Bell Round', act: 'The bell-tower round', par: 10, stages: 3,
     broken: ['0:2', '2:1', '1:0'],
-    hint: 'The last round of the morning: three wires down, four letters, one approach. Cross where you must, queue where you can, and beat the bell.',
+    systems: {
+      wind: { gusts: [{ from: 'jcP1', to: 'approach', sideways: 'crosscP1', turns: [3, 9] }] },
+      hawk: { patrol: ['approach', 'jcT3', 'jbR0'] },
+    },
+    hint: 'The last round: three wires down, Wren\'s chapel lane gusting on turns 3 and 9, the hawk on the approach on turns 1, 4, 7 and 10. Cross where you must, queue where you can, spend seed where you must.',
     birds: [
       B('red', 'Poppy', "Miller's roof", 4.8, ['Mill perch', 'Tower perch', 'Spire perch']),
       B('plum', 'Wren', "Weaver's roof", 1.6, ['Loom perch', 'Dye-yard perch', 'Chapel perch']),
@@ -407,6 +426,12 @@ export function applyRescue(route, st, kind) {
   if (!Object.prototype.hasOwnProperty.call(RESCUE_COST, kind)) {
     return { ok: false, reason: `No rescue called ${kind} in the post book.` };
   }
+  if (kind === 'calm' && !(route.systems && route.systems.hawk)) {
+    return { ok: false, reason: 'No hawk patrols this route — save the seed.' };
+  }
+  if (kind === 'calm' && st.hawkCalmTurns > 0) {
+    return { ok: false, reason: 'The hawk is already calmed for the next Loose.' };
+  }
   const cost = RESCUE_COST[kind];
   if (st.seed < cost) {
     return { ok: false, reason: `Not enough seed — that rescue costs ${cost}, the tin holds ${st.seed}.` };
@@ -448,7 +473,10 @@ export function graphDistance(route, fromId, colour) {
   while (queue.length) {
     const cur = queue.shift();
     const node = nodeById(route, cur);
-    for (const nxt of node.out) {
+    const exits = node.out.slice();
+    const gusts = route.systems && route.systems.wind && route.systems.wind.gusts;
+    if (gusts) for (const g of gusts) if (g.from === cur) exits.push(g.sideways);
+    for (const nxt of exits) {
       if (!seen.has(nxt)) {
         seen.set(nxt, seen.get(cur) + 1);
         if (nxt === cote.id) return seen.get(nxt);
@@ -472,8 +500,9 @@ export function graphDistance(route, fromId, colour) {
 // fly to the same start roof next Loose, so they are one state).
 // Returns [{type:'flip',node}|{type:'loose'}] turn-optimal,
 // flip-lean among equal lines found, or null if unwinnable within
-// maxTurns. NOTE for M4: with wind/hawk bound, turn phase joins
-// the visited key so timed revisits stay searchable.
+// maxTurns. With wind/hawk bound (M4), turn joins the visited
+// key so timed revisits stay searchable; rescues are not searched
+// (par is the no-rescue line — seed buys slack, not par).
 export function solve(route, maxTurns = route.budget) {
   const js = junctions(route);
   const start = createState(route);

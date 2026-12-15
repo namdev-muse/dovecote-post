@@ -231,6 +231,21 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
   transition: transform 0.12s ease;
 }
 .chip:hover { transform: translateY(-1px) rotate(-1deg); }
+.chip-live { border-style: solid; border-color: var(--teal); color: var(--teal); font-weight: bold; background: rgba(23,128,138,0.1); }
+.chip-alert { border-color: #a93226; color: #a93226; background: rgba(169,50,38,0.1); }
+.rescue-row { display: flex; gap: 6px; margin-top: 8px; }
+.rescue-btn {
+  font-family: inherit; font-size: 12px; font-variant: small-caps; cursor: pointer; flex: 1;
+  padding: 6px 8px; border-radius: 10px 14px 9px 15px / 13px 9px 14px 10px;
+  border: 1.5px solid #b8862f; color: #7a5a14;
+  background: linear-gradient(155deg, rgba(255,244,214,0.97), rgba(240,214,150,0.97));
+  box-shadow: 0 3px 9px rgba(122,90,20,0.3);
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.rescue-btn:hover { transform: translateY(-1px) rotate(-0.6deg); }
+.rescue-btn:active { transform: translateY(1px) scale(0.97); }
+.rescue-btn.cant-afford { opacity: 0.45; }
+.rescue-btn.wiggle { animation: wiggle 0.32s ease; }
 .hint { font-size: 13px; font-style: italic; color: var(--ink-soft); line-height: 1.45; margin-top: 10px; }
 
 /* ---------- perch bar + Loose seal ---------- */

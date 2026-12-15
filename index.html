@@ -6,7 +6,7 @@
 <title>The Dovecote Post — a pigeon-post routing puzzle</title>
 <meta name="description" content="The Dovecote Post: a 3D dawn-village pigeon-post puzzle. Flip the junction perches, loose the pigeons one hop at a time, and deliver every letter to its matching cote before the dawn bell.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.3.0">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 {
   "imports": {
@@ -40,9 +40,13 @@
   <p class="card-title">Post card <span>deliver each letter to its cote</span></p>
   <div id="card-rows"></div>
   <div class="chip-row">
-    <button id="chip-wind" class="chip chip-locked" type="button">? Wind</button>
-    <button id="chip-hawk" class="chip chip-locked" type="button">? Hawk</button>
-    <button id="chip-seed" class="chip chip-locked" type="button">? Seed &amp; tips</button>
+    <button id="chip-wind" class="chip" type="button">≋ Wind</button>
+    <button id="chip-hawk" class="chip" type="button">Hawk</button>
+    <button id="chip-seed" class="chip chip-live" type="button">Seed tin: 0</button>
+  </div>
+  <div class="rescue-row">
+    <button id="btn-calm" class="rescue-btn" type="button">Calm hawk · 2 seed (C)</button>
+    <button id="btn-extra-turn" class="rescue-btn" type="button">Extra turn · 3 seed (E)</button>
   </div>
   <p id="hint" class="hint"></p>
 </div>
@@ -53,7 +57,7 @@
   <button id="btn-loose" type="button"><span class="seal" aria-hidden="true">✉</span>Loose!</button>
 </div>
 
-<p id="controls-line" class="hidden">Tap a junction perch or keys 1–9/0 · arrows choose · Enter flips · Space looses · R restage · P pause · M mute</p>
+<p id="controls-line" class="hidden">Tap a junction perch or keys 1–9/0 · arrows choose · Enter flips · Space looses · C calm hawk · E extra turn · R restage · P pause · M mute</p>
 
 <div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
 <div id="intro" class="intro" aria-hidden="true"><span id="intro-text"></span></div>
@@ -73,10 +77,10 @@
         letter home to its matching cote before the dawn bell runs out.</p>
       <button id="btn-play" class="btn btn-primary" type="button">Open the post office</button>
       <p id="menu-progress" class="menu-progress">Post book — no letters delivered yet. The flock is yours.</p>
-      <ul class="menu-systems" aria-label="What binds later in the round">
-        <li><span class="sys-dot sys-wind" aria-hidden="true"></span>Wind<span>sealed page — gusts blow birds sideways</span></li>
-        <li><span class="sys-dot sys-hawk" aria-hidden="true"></span>Hawk<span>sealed page — a patrol perch scares birds back</span></li>
-        <li><span class="sys-dot sys-seed" aria-hidden="true"></span>Seed &amp; tips<span>sealed page — fast rounds bank seed for rescues</span></li>
+      <ul class="menu-systems" aria-label="Depth systems on the round">
+        <li><span class="sys-dot sys-wind" aria-hidden="true"></span>Wind<span>from Route 5 — teal-ribboned lanes gust on named turns</span></li>
+        <li><span class="sys-dot sys-hawk" aria-hidden="true"></span>Hawk<span>from Route 7 — a patrol perch scares birds back</span></li>
+        <li><span class="sys-dot sys-seed" aria-hidden="true"></span>Seed &amp; tips<span>spare turns bank seed — calm the hawk, buy a turn</span></li>
       </ul>
       <p id="menu-stats" class="menu-stats">This morning's takings — the tin waits on your first delivery.</p>
       <p class="menu-ornament" aria-hidden="true">✦ &nbsp;✦ &nbsp;✦</p>
@@ -102,7 +106,9 @@
       <li>Each pigeon must reach the <strong>cote matching its satchel colour</strong>. Arrive at the wrong cote and she circles back to the perch she came from, turn spent, refusal named.</li>
       <li><strong>Wrong lanes fly home:</strong> homeward wires send a bird all the way back to its start roof, and cross wires swap birds between rows. A careless Loose is dear; a careful flip costs nothing.</li>
       <li>Deliver every letter within the turn budget; match par for rank S. Run out of turns and the dawn bell closes the round undelivered.</li>
-      <li>Sealed pages bind later in the round: <strong>wind</strong> gusts blow birds sideways off marked lanes, a <strong>hawk</strong> patrols the perches and scares birds back, and <strong>seed &amp; tips</strong> bank fast rounds into rescues. They are locked for now — the “?” chips on the post card mark their pages.</li>
+      <li><strong>Wind</strong> (Route 5): a teal-ribboned lane gusts on its named turns — a bird flying it then is blown sideways onto the cross perch. The post card and perch buttons warn you the turn before.</li>
+      <li><strong>The hawk</strong> (Route 7): patrols named perches, one a turn, and scares back any bird that lands on it. It always sits where the next Loose would meet it — read the red ring.</li>
+      <li><strong>Seed &amp; tips:</strong> spare turns on a win bank as seed in the tin. Spend 2 seed (C) to calm the hawk for one Loose, or 3 seed (E) for an extra turn. Yesterday's speed buys today's rescue.</li>
     </ul>
     <button id="btn-how-back" class="btn btn-primary" type="button">Back to the post office</button>
   </div>
@@ -151,6 +157,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=0.3.0"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>

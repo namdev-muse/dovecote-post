@@ -26,16 +26,30 @@ matching-colour cote before the dawn bell runs out.
   sequenced flip by flip between Looses.
 - Deliver every letter within the turn budget; match par for rank S.
   `R` restages, `P` pauses, `M` mutes.
+- **Wind** (from Route 5): a teal-ribboned lane gusts on its named
+  turns and blows a bird flying it sideways onto the cross perch.
+  The post card and perch buttons warn you the turn before.
+- **The hawk** (from Route 7): patrols named perches, one a turn,
+  and scares back any bird that lands on it. It always sits, red
+  ring and all, where the next Loose would meet it.
+- **Seed & tips:** spare turns on a win bank as seed in the tin
+  (once per route per improvement — no farming). Spend 2 seed (`C`)
+  to calm the hawk for one Loose, or 3 seed (`E`) for an extra turn.
+  Yesterday's speed buys today's rescue; waiting out the hawk costs
+  the very turns tips price.
 
-Twelve routes ship in v0.3.0 across three acts — *Dawn over the
+Twelve routes ship in v0.4.0 across three acts — *Dawn over the
 village*, *Market bells* and *The bell-tower round* — with sawtooth
-solver-certified pars (5, 6, 6, 7 / 5, 6, 6, 7 / 5, 7, 8, 9 turns,
+solver-certified pars (5, 6, 6, 7 / 6, 7, 7, 8 / 6, 8, 9, 10 turns,
 budgets par + 3; a rest beat opens each act). Later routes add a
 fourth bird (Wren, in plum), staggered starts, scrambled arrows,
 broken onward wires that force cross-lane detours, and twin approach
-perches that deliver in parallel. Sealed pages on the post card —
-**wind** gusts, a **hawk** patrol, and **seed & tips** — are defined
-and unit-tested in the sim and bind later in the round.
+perches. The depth systems bind one at a time, then combined: wind
+on Routes 5–6, the hawk on 7, both on 8, the hawk over the shady
+approach on 9, both on 10, the hawk opening on the approach itself
+on 11, and everything at once on the Dawn Bell Round. Ablations
+prove each system raises par on its teach route (wind 6 vs 5 calm,
+hawk 7 vs 6, both 10 vs 9 bare on Route 12).
 
 ## Tech
 
@@ -43,7 +57,7 @@ and unit-tested in the sim and bind later in the round.
   static files, GitHub Pages ready.
 - `physics.js` is a pure deterministic sim (no DOM/canvas/random):
   stacks of lanes, flips, Loose, wrong-cote bounce, score/rank, the
-  seeded wind/hawk/seed systems, and an exact solver that certifies
+  bound wind/hawk/seed systems, and an exact solver that certifies
   every par through the same `applyFlip`/`applyLoose` the game uses.
 - `game.js` is the view: authored dovecote tower, rooftop village,
   animated pigeons with coloured satchels, lane highlighting, feather
