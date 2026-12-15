@@ -1,5 +1,23 @@
 # Devlog — The Dovecote Post
 
+## v0.3.0 — M3 feel & juice (2026-12-16)
+
+The core verb gets its game feel. Flipping a perch now winds the
+brass arrow up against the throw, springs it round with overshoot,
+and lands it with a settle tick and ring pulse — the perch button
+pops and names the lane kind (cross lanes and homeward wires say so
+before you commit). Loose is a sequence, not a teleport: birds
+crouch, leave perch by perch with staggered takeoffs, pitch and
+bank along their arcs with a flap–glide–flare wingbeat, shed the
+odd feather, and land with a squash, puff and pulse. Deliveries
+bounce the cote, kick its flag and chime per bird; a wrong cote
+answers with a red pulse, a named pop and a head-shake. The dawn
+bell presses in over the last two turns — toll, swinging bell,
+closing vignette — while dawn light lifts as the round runs. The
+camera frames each route from its bounds (route 12 sits wider than
+route 1) and pushes in while the flock is airborne. Audio is mixed
+through a compressor with the music ducking under each Loose.
+
 ## v0.2.0 — M2 level craft: twelve routes (2026-12-16)
 
 The round grows to twelve routes in three acts — Dawn over the
