@@ -1,4 +1,4 @@
-// The Dovecote Post v0.3.0 — pure-sim smoke tests: route data
+// The Dovecote Post v0.4.0 — pure-sim smoke tests: route data
 // integrity, flip/loose rules, named denials, wrong-cote bounce,
 // score/rank, and the seeded depth systems (wind/hawk/seed) on
 // synthetic bound routes. Run: node tests/smoke.js
@@ -15,7 +15,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.3.0', VERSION === '0.3.0');
+check('version is 0.4.0', VERSION === '0.4.0');
 check('twelve routes', ROUTES.length === 12);
 check('route ids 1..12', ROUTES.map((r) => r.id).join(',') === '1,2,3,4,5,6,7,8,9,10,11,12');
 
@@ -27,7 +27,24 @@ for (const route of ROUTES) {
   check(`route ${route.id}: junctions have 3-5 lanes`,
     junctions(route).every((j) => j.out.length >= 3 && j.out.length <= 5));
   check(`route ${route.id}: budget = par + 3`, route.budget === route.par + 3);
-  check(`route ${route.id}: systems still sealed (M4 binds)`, route.systems === null);
+  // M4 binding map: core 1-4, wind 5-6, hawk 7, both 8, hawk 9,
+  // both 10, hawk 11, both 12. Seed & tips bank on every route.
+  const expectSys = { 5: ['wind'], 6: ['wind'], 7: ['hawk'], 8: ['wind', 'hawk'],
+    9: ['hawk'], 10: ['wind', 'hawk'], 11: ['hawk'], 12: ['wind', 'hawk'] }[route.id] || [];
+  check(`route ${route.id}: systems bound ${expectSys.join('+') || 'core'}`,
+    JSON.stringify(route.systems ? Object.keys(route.systems).sort() : [])
+      === JSON.stringify(expectSys.slice().sort()));
+  if (route.systems && route.systems.wind) {
+    for (const g of route.systems.wind.gusts) {
+      check(`route ${route.id}: gust lane ${g.from}->${g.to} is a real lane, sideways real`,
+        nodeById(route, g.from).out.includes(g.to) && !!nodeById(route, g.sideways)
+        && g.turns.length >= 2);
+    }
+  }
+  if (route.systems && route.systems.hawk) {
+    check(`route ${route.id}: hawk patrol nodes real`,
+      route.systems.hawk.patrol.every((id) => !!nodeById(route, id)));
+  }
   for (const p of route.pigeons) {
     check(`route ${route.id}: ${p.name} has a matching cote and a finite route`,
       !!coteFor(route, p.colour) && graphDistance(route, p.at, p.colour) < Infinity);
@@ -55,7 +72,7 @@ for (const route of ROUTES) {
     brokenRoutes.map((r) => r.id).join(','));
   check('route 9 splits the approach',
     !!nodeById(ROUTES[8], 'approachA') && !!nodeById(ROUTES[8], 'approachB'));
-  check('sawtooth pars', ROUTES.map((r) => r.par).join(',') === '5,6,6,7,5,6,6,7,5,7,8,9',
+  check('sawtooth pars', ROUTES.map((r) => r.par).join(',') === '5,6,6,7,6,7,7,8,6,8,9,10',
     ROUTES.map((r) => r.par).join(','));
 }
 
@@ -203,6 +220,55 @@ function synthetic(systems) {
   const c = cloneState(st);
   c.pigeons[0].at = 'mid';
   check('cloneState is independent', st.pigeons[0].at === 'start');
+}
+
+// ---- M4 ablations: each bound system changes optimal play ----
+{
+  const ablate = (route, keep) => {
+    const r = structuredClone(route);
+    r.systems = keep ? Object.fromEntries(
+      Object.entries(r.systems).filter(([k]) => keep.includes(k))) : null;
+    if (r.systems && Object.keys(r.systems).length === 0) r.systems = null;
+    r.budget = 20;
+    return solveTurns(r);
+  };
+  check('ablation: wind raises route 5 par (6 vs 5 calm)',
+    ROUTES[4].par === 6 && ablate(ROUTES[4], null) === 5, ablate(ROUTES[4], null));
+  check('ablation: hawk raises route 7 par (7 vs 6 no hawk)',
+    ROUTES[6].par === 7 && ablate(ROUTES[6], null) === 6, ablate(ROUTES[6], null));
+  check('ablation: wind+hawk raise route 12 par (10 vs 9 bare)',
+    ROUTES[11].par === 10 && ablate(ROUTES[11], null) === 9, ablate(ROUTES[11], null));
+  check('ablation: route 8 either system alone still binds (par 8)',
+    ablate(ROUTES[7], ['wind']) === 8 && ablate(ROUTES[7], ['hawk']) === 8,
+    `${ablate(ROUTES[7], ['wind'])}/${ablate(ROUTES[7], ['hawk'])}`);
+  // Solver line on the hawk teach route eats a scare (waiting is
+  // optimal); on the wind teach route it re-routes to dodge the gust.
+  const eventsOf = (route) => {
+    const st = createState(route); const types = [];
+    for (const a of solve(route)) {
+      if (a.type === 'flip') applyFlip(route, st, a.node);
+      else { applyLoose(route, st); types.push(...st.lastEvents.map((e) => e.type)); }
+    }
+    return types;
+  };
+  check('route 7 optimal line waits out the hawk (scare event)',
+    eventsOf(ROUTES[6]).includes('hawk'));
+  check('route 5 optimal line dodges the gust (no blown event)',
+    !eventsOf(ROUTES[4]).includes('blown'));
+  // Seed rescues on real routes: named denials + calm timing.
+  const st1 = createState(ROUTES[0]); st1.seed = 9;
+  const noHawk = applyRescue(ROUTES[0], st1, 'calm');
+  check('calm on a hawk-free route denied by name',
+    !noHawk.ok && /No hawk patrols/.test(noHawk.reason) && st1.seed === 9);
+  const st7 = createState(ROUTES[6]); st7.seed = 9;
+  check('calm spends seed on hawk route',
+    applyRescue(ROUTES[6], st7, 'calm').ok && st7.seed === 7);
+  const again = applyRescue(ROUTES[6], st7, 'calm');
+  check('double calm denied by name', !again.ok && /already calmed/.test(again.reason));
+  check('hawk hidden while calmed, back next turn',
+    hawkNodeAt(ROUTES[6], st7, 1) === null);
+  applyLoose(ROUTES[6], st7);
+  check('calm lasts exactly one Loose', hawkNodeAt(ROUTES[6], st7, 2) === 'approach');
 }
 
 console.log(`smoke: ${passed} passed, ${failed} failed`);

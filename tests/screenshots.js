@@ -1,4 +1,4 @@
-// The Dovecote Post v0.3.0 — capture the README / scorecard set:
+// The Dovecote Post v0.4.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a flight
 // motion sequence, wrong-cote bounce, complete and game-over.
 // Run: node tests/screenshots.js
@@ -74,13 +74,20 @@ async function loose(page) {
     await page.evaluate(() => window.__dovecote.startLevel(3));
     await page.waitForTimeout(900);
     check('route3-1280x720', await game.shot(path.join(OUT, 'route3-1280x720.png')));
+    await page.evaluate(() => window.__dovecote.startLevel(5));
+    await page.waitForTimeout(700);
+    await loose(page); // gust telegraph live for turn 2
+    check('route5-wind-1280x720', await game.shot(path.join(OUT, 'route5-wind-1280x720.png')));
+    await page.evaluate(() => window.__dovecote.startLevel(7));
+    await page.waitForTimeout(900);
+    check('route7-hawk-1280x720', await game.shot(path.join(OUT, 'route7-hawk-1280x720.png')));
     await page.evaluate(() => window.__dovecote.startLevel(9));
     await page.waitForTimeout(900);
     check('route9-1280x720', await game.shot(path.join(OUT, 'route9-1280x720.png')));
     await page.evaluate(() => window.__dovecote.startLevel(12));
     await page.waitForTimeout(900);
     check('route12-1280x720', await game.shot(path.join(OUT, 'route12-1280x720.png')));
-    for (let i = 0; i < 10; i++) await loose(page); // 2 turns left
+    for (let i = 0; i < 11; i++) await loose(page); // 2 turns left (budget 13)
     check('bell-pressure-1280x720', await game.shot(path.join(OUT, 'bell-pressure-1280x720.png')));
     for (let i = 0; i < 2; i++) await loose(page);
     await page.waitForTimeout(2400);

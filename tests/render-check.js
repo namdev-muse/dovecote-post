@@ -1,4 +1,4 @@
-// The Dovecote Post v0.3.0 — headless render check: menu renders
+// The Dovecote Post v0.4.0 — headless render check: menu renders
 // over the live village, route 1 starts, flips are free, the
 // solver line wins at par, wrong-cote bounce is named, loose-spam
 // loses, locked chips answer, settings toggles apply, no console
@@ -28,7 +28,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await page.evaluate(() => window.__dovecote.info());
-  check('menu renders at v0.3.0', inf.version === '0.3.0' && inf.screen === 'menu');
+  check('menu renders at v0.4.0', inf.version === '0.4.0' && inf.screen === 'menu');
   check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
 
   await page.evaluate(() => window.__dovecote.startLevel(1));
@@ -82,6 +82,7 @@ try {
   inf = await page.evaluate(() => window.__dovecote.info());
   check('solver line wins at par 5', inf.status === 'won' && inf.turns === 5, JSON.stringify(inf));
   check('rank S at par', inf.rank === 'S', inf.rank);
+  check('tips banked as seed on win (tin 3)', inf.seed === 3, String(inf.seed));
   await page.waitForTimeout(1000);
   inf = await page.evaluate(() => window.__dovecote.info());
   check('complete screen shows', inf.screen === 'complete', inf.screen);
@@ -107,7 +108,7 @@ try {
   check('game-over screen shows', inf.screen === 'gameover', inf.screen);
   check('gameover screenshot', await game.shot(path.join(SHOTS, 'gameover.png')));
 
-  // Locked depth chips answer by name.
+  // Depth chips answer by name (calm route: no hawk yet).
   await page.evaluate(() => window.__dovecote.startLevel(3));
   await page.waitForTimeout(500);
   inf = await page.evaluate(() => window.__dovecote.info());
@@ -116,7 +117,45 @@ try {
   await page.click('#chip-hawk');
   await page.waitForTimeout(200);
   const chipToast = await page.evaluate(() => document.getElementById('toast-text').textContent);
-  check('locked hawk chip answers', /Hawk — a sealed page/.test(chipToast), chipToast);
+  check('hawk chip answers on calm route', /Hawk: none patrols this route/.test(chipToast), chipToast);
+
+  // M4 wind: route 5 gust telegraph flips on before turn 2.
+  await page.evaluate(() => window.__dovecote.startLevel(5));
+  await page.waitForTimeout(600);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('route 5 wind bound, gust not next yet',
+    inf.systems.includes('wind') && inf.gustNext === false, JSON.stringify(inf.systems));
+  await loose(page);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  const windChip = await page.evaluate(() => document.getElementById('chip-wind').textContent);
+  check('gust telegraphed for next Loose', inf.gustNext === true && /Gust NEXT turn/.test(windChip), windChip);
+  check('route5 wind screenshot', await game.shot(path.join(SHOTS, 'route5-wind.png')));
+
+  // M4 hawk + seed: route 7 patrol telegraph, calm rescue spends
+  // the banked tin, double-calm denied by name.
+  await page.evaluate(() => window.__dovecote.startLevel(7));
+  await page.waitForTimeout(600);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('route 7 hawk bound, next perch telegraphed',
+    inf.systems.includes('hawk') && inf.hawkNext === 'jaR0' && inf.seed === 3,
+    `${inf.hawkNext} seed ${inf.seed}`);
+  check('route7 hawk screenshot', await game.shot(path.join(SHOTS, 'route7-hawk.png')));
+  await page.evaluate(() => window.__dovecote.rescue('calm'));
+  await page.waitForTimeout(200);
+  inf = await page.evaluate(() => window.__dovecote.info());
+  check('calm rescue spends 2 seed, hawk hidden',
+    inf.seed === 1 && inf.hawkCalmTurns === 1 && inf.hawkNext === null && inf.feel.rescues >= 1,
+    `seed ${inf.seed} calm ${inf.hawkCalmTurns}`);
+  await page.evaluate(() => window.__dovecote.rescue('calm'));
+  await page.waitForTimeout(200);
+  const calmToast = await page.evaluate(() => document.getElementById('toast-text').textContent);
+  check('double calm denied by name', /already calmed/.test(calmToast), calmToast);
+  await page.evaluate(() => window.__dovecote.rescue('turn'));
+  await page.waitForTimeout(200);
+  const turnToast = await page.evaluate(() => document.getElementById('toast-text').textContent);
+  check('extra turn denied when tin short', /Not enough seed/.test(turnToast), turnToast);
+  await page.evaluate(() => window.__dovecote.startLevel(3));
+  await page.waitForTimeout(500);
 
   // Keyboard: arrows select, Enter flips, Space looses, P pauses.
   await page.keyboard.press('ArrowRight');
