@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Dovecote Post — a pigeon-post routing puzzle</title>
+<meta name="description" content="The Dovecote Post: a 3D dawn-village pigeon-post puzzle. Flip the junction perches, loose the pigeons one hop at a time, and deliver every letter to its matching cote before the dawn bell.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css?v=0.1.0">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="vignette" class="vignette" aria-hidden="true"></div>
+<div id="flash" class="flash" aria-hidden="true"></div>
+
+<!-- HUD: a parchment post-office strip; turns left is the biggest number -->
+<div id="hud" class="hidden">
+  <div class="hud-plate">
+    <span id="hud-route">Route 1 — First Post</span>
+    <span id="hud-bell" title="Turns left before the dawn bell"><span class="bell" aria-hidden="true">🔔</span><span id="hud-turns-left">8</span></span>
+    <span id="hud-turns">Turn 0 / 8 · par 5</span>
+    <span id="hud-delivered" title="Letters delivered">Delivered 0/2</span>
+    <span id="hud-score">0 pts</span>
+    <button id="btn-mute-hud" class="post-btn" type="button" aria-label="Toggle sound">♪</button>
+    <button id="btn-pause" class="post-btn" type="button" aria-label="Pause game">II</button>
+  </div>
+  <div class="hud-track" aria-hidden="true"><span id="hud-bar"></span><span id="hud-par-marker" title="Par"></span></div>
+</div>
+
+<!-- Post card: who carries what, where they wait -->
+<div id="postcard" class="hidden" aria-label="Post card">
+  <p class="card-title">Post card <span>deliver each letter to its cote</span></p>
+  <div id="card-rows"></div>
+  <div class="chip-row">
+    <button id="chip-wind" class="chip chip-locked" type="button">? Wind</button>
+    <button id="chip-hawk" class="chip chip-locked" type="button">? Hawk</button>
+    <button id="chip-seed" class="chip chip-locked" type="button">? Seed &amp; tips</button>
+  </div>
+  <p id="hint" class="hint"></p>
+</div>
+
+<!-- Junction perches + the wax-seal Loose button -->
+<div id="perchbar" class="hidden" aria-label="Junction perches">
+  <div id="perch-row"></div>
+  <button id="btn-loose" type="button"><span class="seal" aria-hidden="true">✉</span>Loose!</button>
+</div>
+
+<p id="controls-line" class="hidden">Tap a junction perch or keys 1–9 · arrows choose · Enter flips · Space looses · R restage · P pause · M mute</p>
+
+<div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
+<div id="intro" class="intro" aria-hidden="true"><span id="intro-text"></span></div>
+<div id="pops" class="pops" aria-hidden="true"></div>
+<div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+<!-- Main menu over the live dawn village -->
+<div id="screen-menu" class="overlay open">
+  <div class="panel panel-menu">
+    <div class="menu-cols"><div class="menu-left">
+      <p class="title-stencil" aria-hidden="true">DAWN POST · EST. FIRST LIGHT</p>
+      <h1>The Dovecote<br>Post</h1>
+      <p class="title-sub">— flip · loose · deliver by bell —</p>
+      <p class="menu-blurb">The village wakes under a peach sky and the pigeons
+        are restless on the rooftops. Swing each junction perch's arrow to the
+        lane you want, then loose the whole flock one hop at a time — every
+        letter home to its matching cote before the dawn bell runs out.</p>
+      <button id="btn-play" class="btn btn-primary" type="button">Open the post office</button>
+      <p id="menu-progress" class="menu-progress">Post book — no letters delivered yet. The flock is yours.</p>
+      <ul class="menu-systems" aria-label="What binds later in the round">
+        <li><span class="sys-dot sys-wind" aria-hidden="true"></span>Wind<span>sealed page — gusts blow birds sideways</span></li>
+        <li><span class="sys-dot sys-hawk" aria-hidden="true"></span>Hawk<span>sealed page — a patrol perch scares birds back</span></li>
+        <li><span class="sys-dot sys-seed" aria-hidden="true"></span>Seed &amp; tips<span>sealed page — fast rounds bank seed for rescues</span></li>
+      </ul>
+      <p id="menu-stats" class="menu-stats">This morning's takings — the tin waits on your first delivery.</p>
+      <p class="menu-ornament" aria-hidden="true">✦ &nbsp;✦ &nbsp;✦</p>
+    </div><div class="menu-right">
+      <p class="menu-label">Routes on this morning's round</p>
+      <div id="route-cards" class="route-cards"></div>
+      <div class="menu-row">
+        <button id="btn-how" class="btn btn-secondary" type="button">How the post flies</button>
+        <button id="btn-settings" class="btn btn-secondary" type="button">Settings</button>
+        <button id="btn-mute" class="btn btn-secondary" type="button">Sound: on</button>
+      </div>
+      <p class="menu-foot">Flips are free · every Loose is one turn · wrong lanes fly home</p>
+    </div></div>
+  </div>
+</div>
+
+<div id="screen-how" class="overlay">
+  <div class="panel">
+    <h2>How the post flies</h2>
+    <ul class="how-list">
+      <li><strong>Flip a junction perch</strong> with one tap (or keys 1–9, or arrows + Enter). Its brass arrow swings to the next lane; the perch button names where the arrow points now. Flipping is <strong>free</strong> — read every arrow before you commit.</li>
+      <li><strong>Loose!</strong> (Space) advances <em>every</em> undelivered pigeon one hop along its current lane and costs <strong>one turn</strong>. The flock moves together, so timing is the puzzle.</li>
+      <li>Each pigeon must reach the <strong>cote matching its satchel colour</strong>. Arrive at the wrong cote and she circles back to the perch she came from, turn spent, refusal named.</li>
+      <li><strong>Wrong lanes fly home:</strong> homeward wires send a bird all the way back to its start roof, and cross wires swap birds between rows. A careless Loose is dear; a careful flip costs nothing.</li>
+      <li>Deliver every letter within the turn budget; match par for rank S. Run out of turns and the dawn bell closes the round undelivered.</li>
+      <li>Sealed pages bind later in the round: <strong>wind</strong> gusts blow birds sideways off marked lanes, a <strong>hawk</strong> patrols the perches and scares birds back, and <strong>seed &amp; tips</strong> bank fast rounds into rescues. They are locked for now — the “?” chips on the post card mark their pages.</li>
+    </ul>
+    <button id="btn-how-back" class="btn btn-primary" type="button">Back to the post office</button>
+  </div>
+</div>
+
+<div id="screen-settings" class="overlay">
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="setting">Volume <input type="range" id="set-volume" min="0" max="100" value="80"></label>
+    <label class="setting"><input type="checkbox" id="set-shake" checked> Screen shake</label>
+    <label class="setting"><input type="checkbox" id="set-flash" checked> Dawn flashes</label>
+    <label class="setting"><input type="checkbox" id="set-music" checked> Morning music</label>
+    <button id="btn-settings-back" class="btn btn-primary" type="button">Back</button>
+  </div>
+</div>
+
+<div id="screen-pause" class="overlay">
+  <div class="panel">
+    <h2>Paused</h2>
+    <p class="panel-text">The flock waits on the rooftops, letters and all.</p>
+    <button id="btn-resume" class="btn btn-primary" type="button">Resume the round</button>
+    <button id="btn-restage-pause" class="btn btn-secondary" type="button">Restage route (R)</button>
+    <button id="btn-quit-pause" class="btn btn-secondary" type="button">Back to the post office</button>
+  </div>
+</div>
+
+<div id="screen-complete" class="overlay">
+  <div class="panel">
+    <p class="title-stencil" aria-hidden="true">EVERY LETTER HOME</p>
+    <h2 id="complete-title">Route delivered</h2>
+    <p id="complete-rank" class="rank-stamp">S</p>
+    <p id="complete-text" class="panel-text"></p>
+    <button id="btn-next" class="btn btn-primary" type="button">Next route</button>
+    <button id="btn-replay" class="btn btn-secondary" type="button">Fly it again</button>
+    <button id="btn-menu-complete" class="btn btn-secondary" type="button">Post office</button>
+  </div>
+</div>
+
+<div id="screen-gameover" class="overlay">
+  <div class="panel">
+    <p class="title-stencil" aria-hidden="true">THE DAWN BELL HAS RUN OUT</p>
+    <h2>Undelivered</h2>
+    <p id="gameover-text" class="panel-text"></p>
+    <button id="btn-retry" class="btn btn-primary" type="button">Restage the route</button>
+    <button id="btn-menu-gameover" class="btn btn-secondary" type="button">Post office</button>
+  </div>
+</div>
+
+<script type="module" src="game.js?v=0.1.0"></script>
+</body>
+</html>

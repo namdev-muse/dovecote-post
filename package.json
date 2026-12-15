@@ -1,0 +1,20 @@
+{
+  "name": "dovecote-post",
+  "version": "0.1.0",
+  "description": "The Dovecote Post — a 3D dawn-village pigeon-post routing puzzle. Flip the junction perches, loose the flock one hop at a time, and deliver every letter to its matching cote before the dawn bell.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "serve": "python3 -m http.server 8971",
+    "smoke": "node --max-old-space-size=4096 tests/smoke.js",
+    "bot": "node --max-old-space-size=4096 tests/bot.js",
+    "render-check": "node tests/render-check.js",
+    "tail-check": "node tests/tail-check.js",
+    "screenshots": "node tests/screenshots.js",
+    "test": "node --max-old-space-size=4096 tests/smoke.js && node --max-old-space-size=4096 tests/bot.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}
