@@ -1,4 +1,4 @@
-// The Dovecote Post v0.1.0 — pure simulation. No DOM, no canvas,
+// The Dovecote Post v0.2.0 — pure simulation. No DOM, no canvas,
 // no Math.random: the same flips always fly the same route.
 //
 // One readable verb: flip a junction perch. Pigeons carrying
@@ -26,7 +26,7 @@
 // hawk or straight into it, waiting out the hawk costs the turns
 // tips price, and seed rescues are bought with yesterday's speed.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const COLOURS = {
   red:   { name: 'poppy-red',  hex: '#c0392b' },
@@ -52,25 +52,33 @@ export const COLOURS = {
 // for free and loses nothing. The approach perch serves whoever
 // arrives: birds for other cotes bounce back to it, so deliveries
 // are sequenced flip by flip.
-function buildRoute({ id, name, par, hint, birds, stages = 2, stagger = false }) {
-  // birds: [{colour, name, startName, z, perchNames:[...]}]
+function buildRoute({ id, name, act = 'Dawn over the village', par, hint, birds,
+  stages = 2, stagger = false, broken = [], splitApproach = false }) {
+  // birds: [{colour, name, startName, z, perchNames:[...],
+  //          startStage (0 roof, 1..stages junction), arrows:[..]}]
+  // broken: ['birdIdx:stageIdx'] — that junction's onward wire is
+  // down, so the bird MUST cross to the next row to get through.
+  // splitApproach: two approach perches serve alternate birds, so
+  // deliveries run in parallel instead of one shared queue.
   const nodes = [];
   const add = (n) => { nodes.push(n); return n; };
   const stageX = stages === 3 ? [-5.6, -3.1, -0.6] : [-4.8, -1.6];
   const stageTag = ['a', 'b', 'c'];
-  birds.forEach((b, i) => {
-    b.tag = b.colour[0].toUpperCase() + i;
-  });
+  const approachId = (i) => splitApproach ? `approach${i % 2 === 0 ? 'A' : 'B'}` : 'approach';
+  birds.forEach((b, i) => { b.tag = b.colour[0].toUpperCase() + i; });
   birds.forEach((b, i) => {
     const tag = b.tag;
     const other = birds[(i + 1) % birds.length];
     add({ id: `start${tag}`, kind: 'start', name: b.startName, x: -7.9, z: b.z, out: [`j${stageTag[0]}${tag}`] });
     for (let sIdx = 0; sIdx < stages; sIdx++) {
       const st = stageTag[sIdx];
-      const onward = sIdx + 1 < stages ? `j${stageTag[sIdx + 1]}${tag}` : 'approach';
+      const onward = sIdx + 1 < stages ? `j${stageTag[sIdx + 1]}${tag}` : approachId(i);
+      const isBroken = broken.includes(`${i}:${sIdx}`);
       add({ id: `j${st}${tag}`, kind: 'junction', name: b.perchNames[sIdx],
-        x: stageX[sIdx], z: b.z, arrow: 0,
-        out: [`home${st}${tag}`, `cross${st}${tag}`, onward, `home2${st}${tag}`] });
+        x: stageX[sIdx], z: b.z, arrow: (b.arrows && b.arrows[sIdx]) || 0,
+        out: isBroken
+          ? [`home${st}${tag}`, `cross${st}${tag}`, `home2${st}${tag}`]
+          : [`home${st}${tag}`, `cross${st}${tag}`, onward, `home2${st}${tag}`] });
       add({ id: `home${st}${tag}`, kind: 'perch', name: `Home to ${b.startName}`,
         x: stageX[sIdx] - 1.25, z: b.z + 1.05, out: [`start${tag}`] });
       add({ id: `home2${st}${tag}`, kind: 'perch', name: `Home to ${b.startName}`,
@@ -79,57 +87,168 @@ function buildRoute({ id, name, par, hint, birds, stages = 2, stagger = false })
         x: stageX[sIdx], z: (b.z + other.z) / 2, out: [`j${st}${other.tag}`] });
     }
   });
-  const coteOuts = birds.map((b) => `cote${b.tag}`);
-  add({ id: 'approach', kind: 'junction', name: 'Dovecote approach',
-    x: stages === 3 ? 2.3 : 2.2, z: 0, arrow: 0, out: [...coteOuts, 'homeApproach'] });
-  add({ id: 'homeApproach', kind: 'perch', name: `Home to ${birds[0].startName}`,
-    x: stages === 3 ? 0.9 : 0.4, z: 0, out: [`start${birds[0].tag}`] });
+  const groups = splitApproach
+    ? [birds.filter((_, i) => i % 2 === 0), birds.filter((_, i) => i % 2 === 1)]
+    : [birds];
+  groups.forEach((group, gi) => {
+    const aid = splitApproach ? `approach${gi === 0 ? 'A' : 'B'}` : 'approach';
+    const z = group.reduce((sum, b) => sum + b.z, 0) / group.length;
+    add({ id: aid, kind: 'junction',
+      name: splitApproach ? (z >= 0 ? 'Sunrise approach' : 'Shady approach') : 'Dovecote approach',
+      x: stages === 3 ? 2.3 : 2.2, z, arrow: 0,
+      out: [...group.map((b) => `cote${b.tag}`), `home${aid[0].toUpperCase()}${aid.slice(1)}`] });
+    add({ id: `home${aid[0].toUpperCase()}${aid.slice(1)}`, kind: 'perch',
+      name: `Home to ${group[0].startName}`,
+      x: stages === 3 ? 0.9 : 0.4, z, out: [`start${group[0].tag}`] });
+  });
   birds.forEach((b) => {
     add({ id: `cote${b.tag}`, kind: 'cote', colour: b.colour,
       name: `${COLOURS[b.colour].name[0].toUpperCase()}${COLOURS[b.colour].name.slice(1)} cote`,
       x: 5.9, z: b.z, out: [] });
   });
   return {
-    id, name, act: 'Dawn over the village', par, budget: par + 3,
+    id, name, act, par, budget: par + 3,
     systems: null, hint, nodes,
     pigeons: birds.map((b, i) => ({
       id: `p${b.tag}`, colour: b.colour, name: b.name,
-      at: stagger && i === 0 ? `j${stageTag[0]}${b.tag}` : `start${b.tag}`,
+      at: (b.startStage || (stagger && i === 0 ? 1 : 0)) > 0
+        ? `j${stageTag[(b.startStage || 1) - 1]}${b.tag}` : `start${b.tag}`,
     })),
   };
 }
 
+const B = (colour, name, startName, z, perchNames, extra = {}) =>
+  ({ colour, name, startName, z, perchNames, ...extra });
+
 export const ROUTES = [
+  // ---- Act I: Dawn over the village ----
   buildRoute({
     id: 1, name: 'First Post', par: 5,
     hint: 'Flip a junction perch to swing its arrow to the lane you want, then Loose! — every pigeon hops one lane. Wrong lanes fly home; a wrong cote circles back.',
     birds: [
-      { colour: 'red', name: 'Poppy', startName: 'Baker\'s roof', z: 2.7, perchNames: ['Chimney perch', 'Laundry perch'] },
-      { colour: 'teal', name: 'Maren', startName: 'Chandler\'s roof', z: -2.7, perchNames: ['Gable perch', 'Awning perch'] },
+      B('red', 'Poppy', "Baker's roof", 2.7, ['Chimney perch', 'Laundry perch']),
+      B('teal', 'Maren', "Chandler's roof", -2.7, ['Gable perch', 'Awning perch']),
     ],
   }),
   buildRoute({
     id: 2, name: 'Market Morning', par: 6, stages: 2,
     hint: 'Three letters, three rows of perches, one approach. The arrow serves whoever arrives — flip it between Looses, and mind who bounces.',
     birds: [
-      { colour: 'red', name: 'Poppy', startName: 'Baker\'s roof', z: 3.6, perchNames: ['Chimney perch', 'Laundry perch', 'Tower perch'] },
-      { colour: 'teal', name: 'Maren', startName: 'Chandler\'s roof', z: 0, perchNames: ['Bell-frame perch', 'Awning perch', 'Chapel perch'] },
-      { colour: 'amber', name: 'Bram', startName: 'Cooper\'s roof', z: -3.6, perchNames: ['Gable perch', 'Orchard perch', 'Vine perch'] },
+      B('red', 'Poppy', "Baker's roof", 3.6, ['Chimney perch', 'Laundry perch', 'Tower perch']),
+      B('teal', 'Maren', "Chandler's roof", 0, ['Bell-frame perch', 'Awning perch', 'Chapel perch']),
+      B('amber', 'Bram', "Cooper's roof", -3.6, ['Gable perch', 'Orchard perch', 'Vine perch']),
     ],
   }),
   buildRoute({
     id: 3, name: 'The Long Round', par: 6, stages: 3, stagger: true,
     hint: 'Poppy is already out on the chimney perch, a hop ahead of the others. Read every arrow twice — cross lanes swap birds between rows.',
     birds: [
-      { colour: 'red', name: 'Poppy', startName: 'Baker\'s roof', z: 3.6, perchNames: ['Mill perch', 'Tower perch', 'Spire perch'] },
-      { colour: 'amber', name: 'Bram', startName: 'Cooper\'s roof', z: 0, perchNames: ['Bell-frame perch', 'Chapel perch', 'Vine perch'] },
-      { colour: 'teal', name: 'Maren', startName: 'Chandler\'s roof', z: -3.6, perchNames: ['Gable perch', 'Awning perch', 'Orchard perch'] },
+      B('red', 'Poppy', "Baker's roof", 3.6, ['Mill perch', 'Tower perch', 'Spire perch']),
+      B('amber', 'Bram', "Cooper's roof", 0, ['Bell-frame perch', 'Chapel perch', 'Vine perch']),
+      B('teal', 'Maren', "Chandler's roof", -3.6, ['Gable perch', 'Awning perch', 'Orchard perch']),
+    ],
+  }),
+  buildRoute({
+    id: 4, name: 'Four Satchels', par: 7, stages: 2,
+    hint: 'Wren joins the round in plum — four letters, one approach, and a queue at the dovecote. Sequence the approach arrow bird by bird.',
+    birds: [
+      B('red', 'Poppy', "Baker's roof", 4.8, ['Chimney perch', 'Laundry perch']),
+      B('teal', 'Maren', "Chandler's roof", 1.6, ['Gable perch', 'Awning perch']),
+      B('amber', 'Bram', "Cooper's roof", -1.6, ['Orchard perch', 'Vine perch']),
+      B('plum', 'Wren', "Weaver's roof", -4.8, ['Loom perch', 'Dye-yard perch']),
+    ],
+  }),
+  // ---- Act II: Market bells (rest beat opens the act) ----
+  buildRoute({
+    id: 5, name: 'Chapel Rest', act: 'Market bells', par: 5, stages: 2,
+    hint: 'A breather after the market rush: Poppy is already out, and some arrows were left pointing kindly. Check each one — kind is not the same as right.',
+    birds: [
+      B('red', 'Poppy', "Miller's roof", 3.6, ['Chapel perch', 'Tower perch'], { startStage: 1, arrows: [2, 0] }),
+      B('teal', 'Maren', "Smith's roof", 0, ['Forge perch', 'Bell-frame perch'], { arrows: [0, 1] }),
+      B('amber', 'Bram', "Tailor's roof", -3.6, ['Button perch', 'Vine perch'], { arrows: [0, 1] }),
+    ],
+  }),
+  buildRoute({
+    id: 6, name: 'The Broken Wire', act: 'Market bells', par: 6, stages: 2,
+    broken: ['0:1'],
+    hint: "The onward wire from Poppy's laundry perch is down — no lane leads to the approach from her row. Cross wires are not just traps today; one of them is the road.",
+    birds: [
+      B('red', 'Poppy', "Baker's roof", 3.6, ['Chimney perch', 'Laundry perch']),
+      B('teal', 'Maren', "Chandler's roof", 0, ['Gable perch', 'Awning perch']),
+      B('amber', 'Bram', "Cooper's roof", -3.6, ['Orchard perch', 'Vine perch']),
+    ],
+  }),
+  buildRoute({
+    id: 7, name: 'Two Already Out', act: 'Market bells', par: 6, stages: 2,
+    hint: 'Poppy and Wren left before first light and wait a hop ahead. The flock still moves together — a head start is a timing problem, not a gift.',
+    birds: [
+      B('red', 'Poppy', "Potter's roof", 4.8, ['Kiln perch', 'Glaze perch'], { startStage: 1 }),
+      B('amber', 'Bram', "Cooper's roof", 1.6, ['Orchard perch', 'Vine perch']),
+      B('teal', 'Maren', "Chandler's roof", -1.6, ['Gable perch', 'Awning perch']),
+      B('plum', 'Wren', "Weaver's roof", -4.8, ['Loom perch', 'Dye-yard perch'], { startStage: 1 }),
+    ],
+  }),
+  buildRoute({
+    id: 8, name: 'Crossed Wires', act: 'Market bells', par: 7, stages: 3,
+    broken: ['1:0'],
+    hint: "Bram's first onward wire is down, so his round starts with a cross into Maren's row. Three rows of perches, and the arrows start scrambled — read, then loose.",
+    birds: [
+      B('red', 'Poppy', "Miller's roof", 3.6, ['Mill perch', 'Tower perch', 'Spire perch'], { arrows: [1, 0, 0] }),
+      B('amber', 'Bram', "Cooper's roof", 0, ['Bell-frame perch', 'Chapel perch', 'Vine perch'], { arrows: [0, 1, 0] }),
+      B('teal', 'Maren', "Smith's roof", -3.6, ['Forge perch', 'Awning perch', 'Orchard perch'], { arrows: [0, 0, 1] }),
+    ],
+  }),
+  // ---- Act III: The bell-tower round (rest beat opens the act) ----
+  buildRoute({
+    id: 9, name: 'Twin Approaches', act: 'The bell-tower round', par: 5, stages: 2,
+    splitApproach: true,
+    hint: 'Two approach perches today — sunrise and shady — so two letters can come home on the same Loose. Mind which approach serves which bird.',
+    birds: [
+      B('red', 'Poppy', "Baker's roof", 4.8, ['Chimney perch', 'Laundry perch']),
+      B('teal', 'Maren', "Chandler's roof", 1.6, ['Gable perch', 'Awning perch']),
+      B('amber', 'Bram', "Cooper's roof", -1.6, ['Orchard perch', 'Vine perch']),
+      B('plum', 'Wren', "Weaver's roof", -4.8, ['Loom perch', 'Dye-yard perch']),
+    ],
+  }),
+  buildRoute({
+    id: 10, name: "Wren's Detour", act: 'The bell-tower round', par: 7, stages: 2,
+    broken: ['3:0'],
+    hint: "Wren's first onward wire is down — her round begins across Poppy's row, and every shared perch after that serves two birds in turn.",
+    birds: [
+      B('red', 'Poppy', "Potter's roof", 4.8, ['Kiln perch', 'Glaze perch']),
+      B('teal', 'Maren', "Tailor's roof", 1.6, ['Button perch', 'Awning perch']),
+      B('amber', 'Bram', "Miller's roof", -1.6, ['Mill perch', 'Vine perch']),
+      B('plum', 'Wren', "Weaver's roof", -4.8, ['Loom perch', 'Dye-yard perch']),
+    ],
+  }),
+  buildRoute({
+    id: 11, name: 'The Whole Village', act: 'The bell-tower round', par: 8, stages: 3,
+    hint: 'Four birds, three rows of perches each, nobody out yet. The approach queue is the whole puzzle now — who waits, who bounces, who comes home.',
+    birds: [
+      B('red', 'Poppy', "Baker's roof", 4.8, ['Chimney perch', 'Laundry perch', 'Tower perch']),
+      B('teal', 'Maren', "Chandler's roof", 1.6, ['Gable perch', 'Awning perch', 'Chapel perch']),
+      B('amber', 'Bram', "Cooper's roof", -1.6, ['Orchard perch', 'Vine perch', 'Bell-frame perch']),
+      B('plum', 'Wren', "Weaver's roof", -4.8, ['Loom perch', 'Dye-yard perch', 'Spire perch']),
+    ],
+  }),
+  buildRoute({
+    id: 12, name: 'Dawn Bell Round', act: 'The bell-tower round', par: 9, stages: 3,
+    broken: ['0:2', '2:1', '1:0'],
+    hint: 'The last round of the morning: three wires down, four letters, one approach. Cross where you must, queue where you can, and beat the bell.',
+    birds: [
+      B('red', 'Poppy', "Miller's roof", 4.8, ['Mill perch', 'Tower perch', 'Spire perch']),
+      B('plum', 'Wren', "Weaver's roof", 1.6, ['Loom perch', 'Dye-yard perch', 'Chapel perch']),
+      B('amber', 'Bram', "Cooper's roof", -1.6, ['Orchard perch', 'Vine perch', 'Bell-frame perch']),
+      B('teal', 'Maren', "Smith's roof", -4.8, ['Forge perch', 'Awning perch', 'Gable perch']),
     ],
   }),
 ];
 
+const nodeMaps = new WeakMap();
 export function nodeById(route, id) {
-  return route.nodes.find((n) => n.id === id) || null;
+  let map = nodeMaps.get(route);
+  if (!map) { map = new Map(route.nodes.map((n) => [n.id, n])); nodeMaps.set(route, map); }
+  return map.get(id) || null;
 }
 export function junctions(route) {
   return route.nodes.filter((n) => n.kind === 'junction');
@@ -342,62 +461,116 @@ export function graphDistance(route, fromId, colour) {
 
 // ---- exact solver ------------------------------------------------
 // Flips are free, so before every Loose the player can reach ANY
-// arrow configuration — but only the arrows of junctions a pigeon
-// is standing on can change that Loose. The exact search is a
-// breadth-first sweep by turns over (pigeon positions, delivered,
-// arrows), whose transitions enumerate every arrow setting of the
-// occupied junctions and apply one Loose through applyLoose
-// itself; within a turn layer the flip-leanest line to each state
-// is kept. Returns [{type:'flip',node}|{type:'loose'}] turn-optimal
-// then flip-lean, or null if unwinnable within maxTurns.
+// arrow configuration — arrow state never constrains future turns,
+// only the flip count. The exact search is A* over pigeon positions
+// + delivered (arrow settings of occupied junctions enumerated,
+// each transition applied through applyLoose itself), guided by an
+// admissible heuristic: the longest graph distance any undelivered
+// bird still has to fly. Plain BFS layers explode on 4-bird routes
+// (M2: OOM); A* stays goal-directed and still certifies par.
+// Homeward perches canonicalize in the visited key (home/home2 both
+// fly to the same start roof next Loose, so they are one state).
+// Returns [{type:'flip',node}|{type:'loose'}] turn-optimal,
+// flip-lean among equal lines found, or null if unwinnable within
+// maxTurns. NOTE for M4: with wind/hawk bound, turn phase joins
+// the visited key so timed revisits stay searchable.
 export function solve(route, maxTurns = route.budget) {
   const js = junctions(route);
   const start = createState(route);
-  const key = (st) => st.pigeons.map((p) => (p.delivered ? '\u2713' : p.at)).join(',')
-    + '|' + js.map((j) => st.arrows[j.id]).join(',');
-  let frontier = new Map([[key(start), { st: start, flips: 0, line: [] }]]);
-  const seenAtTurn = new Map([[key(start), 0]]);
-  for (let turn = 1; turn <= maxTurns; turn++) {
-    const nextLayer = new Map();
-    let bestGoal = null;
-    for (const { st, flips, line } of frontier.values()) {
-      const occupied = js.filter((j) => st.pigeons.some((p) => !p.delivered && p.at === j.id));
-      const combos = [];
-      (function build(i, acc) {
-        if (i === occupied.length) { combos.push(acc.slice()); return; }
-        for (let a = 0; a < occupied[i].out.length; a++) { acc.push(a); build(i + 1, acc); acc.pop(); }
-      })(0, []);
-      for (const combo of combos) {
-        const next = cloneState(st);
-        let addFlips = 0;
-        const flipActions = [];
-        occupied.forEach((j, i) => {
-          const n = (combo[i] - next.arrows[j.id] + j.out.length) % j.out.length;
-          addFlips += n;
-          for (let f = 0; f < n; f++) flipActions.push({ type: 'flip', node: j.id });
-          next.arrows[j.id] = combo[i];
-        });
-        next.flips += addFlips;
-        const r = applyLoose(route, next);
-        if (!r.ok || next.status === 'lost') continue;
-        const totalFlips = flips + addFlips;
-        const nextLine = [...line, ...flipActions, { type: 'loose' }];
-        if (next.status === 'won') {
-          if (!bestGoal || totalFlips < bestGoal.flips) bestGoal = { flips: totalFlips, line: nextLine };
-          continue;
-        }
-        const k = key(next);
-        if (seenAtTurn.has(k) && seenAtTurn.get(k) < turn) continue;
-        const existing = nextLayer.get(k);
-        if (!existing || totalFlips < existing.flips) {
-          nextLayer.set(k, { st: next, flips: totalFlips, line: nextLine });
-        }
+  const canon = (id) => {
+    const n = nodeById(route, id);
+    return n && n.kind === 'perch' && n.id.startsWith('home') ? `home:${n.out[0]}` : id;
+  };
+  const key = (st) => st.pigeons.map((p) => (p.delivered ? '✓' : canon(p.at))).join(',')
+    + (route.systems ? `|${st.turns}` : '');
+  const distCache = new Map();
+  const dist = (id, colour) => {
+    const k = `${id}|${colour}`;
+    if (!distCache.has(k)) distCache.set(k, graphDistance(route, id, colour));
+    return distCache.get(k);
+  };
+  const heuristic = (st) => Math.max(0, ...st.pigeons
+    .filter((p) => !p.delivered).map((p) => dist(p.at, p.colour)));
+  // Binary heap by (f, h, flips).
+  const heap = [];
+  const before = (x, y) => x.f !== y.f ? x.f < y.f
+    : x.h !== y.h ? x.h < y.h : x.flips < y.flips;
+  const push = (e) => {
+    heap.push(e);
+    for (let i = heap.length - 1; i > 0;) {
+      const parent = (i - 1) >> 1;
+      if (!before(heap[i], heap[parent])) break;
+      [heap[i], heap[parent]] = [heap[parent], heap[i]]; i = parent;
+    }
+  };
+  const pop = () => {
+    const top = heap[0]; const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0;;) {
+        const l = 2 * i + 1; const r = l + 1; let m = i;
+        if (l < heap.length && before(heap[l], heap[m])) m = l;
+        if (r < heap.length && before(heap[r], heap[m])) m = r;
+        if (m === i) break;
+        [heap[i], heap[m]] = [heap[m], heap[i]]; i = m;
       }
     }
-    if (bestGoal) return bestGoal.line;
-    for (const k of nextLayer.keys()) if (!seenAtTurn.has(k)) seenAtTurn.set(k, turn);
-    frontier = nextLayer;
-    if (frontier.size === 0) return null;
+    return top;
+  };
+  const h0 = heuristic(start);
+  push({ st: start, g: 0, h: h0, f: h0, flips: 0, parent: null, actions: [] });
+  const bestG = new Map([[key(start), 0]]);
+  const reconstruct = (entry) => {
+    const parts = [];
+    for (let e = entry; e; e = e.parent) parts.push(e.actions);
+    return parts.reverse().flat();
+  };
+  while (heap.length) {
+    const entry = pop();
+    const { st, g, flips } = entry;
+    if (g > (bestG.get(key(st)) ?? Infinity)) continue;
+    if (st.status === 'won') return reconstruct(entry);
+    if (g >= maxTurns) continue;
+    const occupied = js.filter((j) => st.pigeons.some((p) => !p.delivered && p.at === j.id));
+    // Arrow options per occupied junction, deduped by canonical
+    // destination (home/home2 are one choice; keep the cheaper).
+    const options = occupied.map((j) => {
+      const byDest = new Map();
+      for (let a = 0; a < j.out.length; a++) {
+        const cost = (a - st.arrows[j.id] + j.out.length) % j.out.length;
+        const dest = canon(j.out[a]);
+        if (!byDest.has(dest) || cost < byDest.get(dest).cost) byDest.set(dest, { a, cost });
+      }
+      return [...byDest.values()];
+    });
+    const combos = [];
+    (function build(i, acc) {
+      if (i === occupied.length) { combos.push(acc.slice()); return; }
+      for (const opt of options[i]) { acc.push(opt); build(i + 1, acc); acc.pop(); }
+    })(0, []);
+    for (const combo of combos) {
+      const next = cloneState(st);
+      let addFlips = 0;
+      const flipActions = [];
+      occupied.forEach((j, i) => {
+        addFlips += combo[i].cost;
+        for (let f = 0; f < combo[i].cost; f++) flipActions.push({ type: 'flip', node: j.id });
+        next.arrows[j.id] = combo[i].a;
+      });
+      next.flips += addFlips;
+      const r = applyLoose(route, next);
+      if (!r.ok || next.status === 'lost') continue;
+      const ng = g + 1;
+      const k = key(next);
+      if (ng >= (bestG.get(k) ?? Infinity) && next.status !== 'won') continue;
+      if (next.status !== 'won') bestG.set(k, ng);
+      const h = heuristic(next);
+      if (ng + h > maxTurns && next.status !== 'won') continue;
+      push({
+        st: next, g: ng, h, f: ng + h, flips: flips + addFlips,
+        parent: entry, actions: [...flipActions, { type: 'loose' }],
+      });
+    }
   }
   return null;
 }

@@ -6,7 +6,7 @@
 <title>The Dovecote Post — a pigeon-post routing puzzle</title>
 <meta name="description" content="The Dovecote Post: a 3D dawn-village pigeon-post puzzle. Flip the junction perches, loose the pigeons one hop at a time, and deliver every letter to its matching cote before the dawn bell.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.1.0">
+<link rel="stylesheet" href="style.css?v=0.2.0">
 <script type="importmap">
 {
   "imports": {
@@ -53,7 +53,7 @@
   <button id="btn-loose" type="button"><span class="seal" aria-hidden="true">✉</span>Loose!</button>
 </div>
 
-<p id="controls-line" class="hidden">Tap a junction perch or keys 1–9 · arrows choose · Enter flips · Space looses · R restage · P pause · M mute</p>
+<p id="controls-line" class="hidden">Tap a junction perch or keys 1–9/0 · arrows choose · Enter flips · Space looses · R restage · P pause · M mute</p>
 
 <div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
 <div id="intro" class="intro" aria-hidden="true"><span id="intro-text"></span></div>
@@ -97,7 +97,7 @@
   <div class="panel">
     <h2>How the post flies</h2>
     <ul class="how-list">
-      <li><strong>Flip a junction perch</strong> with one tap (or keys 1–9, or arrows + Enter). Its brass arrow swings to the next lane; the perch button names where the arrow points now. Flipping is <strong>free</strong> — read every arrow before you commit.</li>
+      <li><strong>Flip a junction perch</strong> with one tap (or keys 1–9/0, or arrows + Enter). Its brass arrow swings to the next lane; the perch button names where the arrow points now. Flipping is <strong>free</strong> — read every arrow before you commit.</li>
       <li><strong>Loose!</strong> (Space) advances <em>every</em> undelivered pigeon one hop along its current lane and costs <strong>one turn</strong>. The flock moves together, so timing is the puzzle.</li>
       <li>Each pigeon must reach the <strong>cote matching its satchel colour</strong>. Arrive at the wrong cote and she circles back to the perch she came from, turn spent, refusal named.</li>
       <li><strong>Wrong lanes fly home:</strong> homeward wires send a bird all the way back to its start roof, and cross wires swap birds between rows. A careless Loose is dear; a careful flip costs nothing.</li>
@@ -151,6 +151,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=0.1.0"></script>
+<script type="module" src="game.js?v=0.2.0"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ matching-colour cote before the dawn bell runs out.
 
 ## How to play
 
-- **Flip a junction perch** — tap it (or keys 1–9, or arrows + Enter).
+- **Flip a junction perch** — tap it (or keys 1–9/0, or arrows + Enter).
   Its arrow swings to the next lane; the perch button names where the
   arrow points now. Flipping is **free** — read every arrow first.
 - **Loose!** (Space) advances *every* undelivered pigeon one hop along
@@ -27,11 +27,15 @@ matching-colour cote before the dawn bell runs out.
 - Deliver every letter within the turn budget; match par for rank S.
   `R` restages, `P` pauses, `M` mutes.
 
-Three routes ship in v0.1.0 (First Post, Market Morning, The Long
-Round) with solver-certified pars (5 / 6 / 6 turns, budgets par + 3).
-Sealed pages on the post card — **wind** gusts, a **hawk** patrol, and
-**seed & tips** — are defined and unit-tested in the sim and bind
-later in the round.
+Twelve routes ship in v0.2.0 across three acts — *Dawn over the
+village*, *Market bells* and *The bell-tower round* — with sawtooth
+solver-certified pars (5, 6, 6, 7 / 5, 6, 6, 7 / 5, 7, 8, 9 turns,
+budgets par + 3; a rest beat opens each act). Later routes add a
+fourth bird (Wren, in plum), staggered starts, scrambled arrows,
+broken onward wires that force cross-lane detours, and twin approach
+perches that deliver in parallel. Sealed pages on the post card —
+**wind** gusts, a **hawk** patrol, and **seed & tips** — are defined
+and unit-tested in the sim and bind later in the round.
 
 ## Tech
 

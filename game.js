@@ -1,4 +1,4 @@
-// The Dovecote Post v0.1.0 — 3D dawn-village pigeon-post routing
+// The Dovecote Post v0.2.0 — 3D dawn-village pigeon-post routing
 // puzzle (Three.js 0.160.0, pinned CDN, no build step).
 // Flip junction perches (free), Loose the flock one hop per turn,
 // deliver every letter to its matching cote before the dawn bell.
@@ -750,7 +750,15 @@ function refreshMenu() {
     : `This morning's takings — ${takings} pts in the tin.`;
   const cards = $('route-cards');
   cards.innerHTML = '';
+  let lastAct = null;
   ROUTES.forEach((r) => {
+    if (r.act !== lastAct) {
+      lastAct = r.act;
+      const head = document.createElement('p');
+      head.className = 'act-head';
+      head.textContent = r.act;
+      cards.appendChild(head);
+    }
     const locked = r.id > save.unlocked;
     const best = save.best[r.id];
     const btn = document.createElement('button');
@@ -802,7 +810,7 @@ function refreshHUD() {
     btn.type = 'button';
     btn.className = 'perch-btn' + (selectedJunction === j.id ? ' selected' : '');
     btn.dataset.nodeId = j.id;
-    btn.innerHTML = `<span class="perch-key">${i + 1}</span><span class="perch-name">${j.name}</span>
+    btn.innerHTML = `<span class="perch-key">${i < 9 ? i + 1 : i === 9 ? 0 : '·'}</span><span class="perch-name">${j.name}</span>
       <span class="perch-dest">➤ ${dest.name}</span>`;
     btn.setAttribute('aria-label', `Flip ${j.name}, arrow now points to ${dest.name}`);
     btn.addEventListener('click', () => { Audio_.ensure(); flipJunction(j.id); });
