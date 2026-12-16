@@ -38,7 +38,7 @@ matching-colour cote before the dawn bell runs out.
   Yesterday's speed buys today's rescue; waiting out the hawk costs
   the very turns tips price.
 
-Twelve routes ship in v0.4.0 across three acts — *Dawn over the
+Twelve routes ship in v0.5.0 across three acts — *Dawn over the
 village*, *Market bells* and *The bell-tower round* — with sawtooth
 solver-certified pars (5, 6, 6, 7 / 6, 7, 7, 8 / 6, 8, 9, 10 turns,
 budgets par + 3; a rest beat opens each act). Later routes add a
@@ -59,11 +59,16 @@ hawk 7 vs 6, both 10 vs 9 bare on Route 12).
   stacks of lanes, flips, Loose, wrong-cote bounce, score/rank, the
   bound wind/hawk/seed systems, and an exact solver that certifies
   every par through the same `applyFlip`/`applyLoose` the game uses.
-- `game.js` is the view: authored dovecote tower, rooftop village,
+- `game.js` is the view: authored dovecote tower, rooftop village
+  in a dawn valley (layered hill ridges, church spire, turning
+  windmill, market stalls, bunting, lamps, flower beds and a cobble
+  plaza with a compass medallion; procedural roof-shingle, plaster,
+  stone, plank and grass textures; pigeons with iridescent neck
+  bibs, wing bars, fanned tails and wax-sealed satchels),
   animated pigeons with coloured satchels, lane highlighting, feather
   bursts, chimney smoke, circling flock, Web Audio coos/flutters/bell
-  and morning music. Custom parchment post-office UI with a wax-seal
-  Loose button. Feel pass (v0.3.0): junction arrows wind up, spring
+  and morning music. Custom parchment post-office UI — postmark-stamped menu letter,
+  air-mail route cards, wax-seal Loose button. Feel pass (v0.3.0): junction arrows wind up, spring
   with overshoot and settle with a brass tick; the flock crouches,
   leaves perch by perch, banks and pitches along each arc with a
   flap–glide–flare wingbeat, and lands with a squash, feather puff

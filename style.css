@@ -1,4 +1,4 @@
-/* The Dovecote Post v0.3.0 — parchment post-office UI kit.
+/* The Dovecote Post v0.5.0 — parchment post-office UI kit.
    Custom-authored for this game: cream parchment panels with
    deckled corners, slate-blue ink, terracotta wax-seal primary
    action, serif small-caps. Nothing framework-default. */
@@ -396,3 +396,84 @@ h2 { font-size: 30px; font-variant: small-caps; color: var(--slate); text-align:
   .overlay.open .panel, .rank-stamp, #hud-bell.low #hud-turns-left, #btn-loose.pulse,
   #hud-bell.low .bell, #hud-turns-left.tick, .perch-btn.flipped, .toast.shake { animation: none; }
 }
+
+/* ---------- M5 PEAK menu + UI max-out ---------- */
+/* The menu panel is a posted letter: postmark stamp, deckled edge,
+   brass corner flourishes, village glowing through the overlay. */
+.overlay { background: linear-gradient(180deg, rgba(70,44,60,0.04), rgba(70,44,60,0.20)); }
+.panel-menu {
+  position: relative;
+  max-width: min(880px, 95vw);
+  background:
+    radial-gradient(ellipse at 14% 6%, rgba(255,255,255,0.65), transparent 52%),
+    radial-gradient(ellipse at 88% 96%, rgba(192,90,51,0.14), transparent 46%),
+    repeating-linear-gradient(0deg, rgba(184,134,47,0.05) 0 2px, transparent 2px 5px),
+    linear-gradient(158deg, #f9efD6 0%, var(--parchment) 44%, var(--parchment-deep) 100%);
+  border: 2.5px solid #b98f4e;
+  box-shadow: 0 26px 70px rgba(74,44,24,0.5), inset 0 0 0 5px rgba(255,252,240,0.55),
+    inset 0 0 0 7px rgba(184,134,47,0.35), inset 0 0 44px rgba(184,134,47,0.22);
+}
+.panel-menu::after {
+  content: 'FIRST LIGHT · ✉ · DAWN POST';
+  position: absolute; top: 16px; right: 20px;
+  width: 104px; height: 104px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  font-size: 10.5px; letter-spacing: 0.18em; line-height: 1.7; color: rgba(169,50,38,0.72);
+  border: 2.5px double rgba(169,50,38,0.55);
+  transform: rotate(13deg);
+  pointer-events: none;
+}
+.panel-menu h1 {
+  color: #33465e;
+  text-shadow: 0 2px 0 rgba(255,252,240,0.9), 0 3px 0 rgba(184,134,47,0.45), 0 7px 16px rgba(90,48,32,0.35);
+}
+.title-sub { font-size: 17px; letter-spacing: 0.06em; }
+.title-sub::before, .title-sub::after { content: ' — '; color: var(--brass); }
+.btn-primary { position: relative; overflow: hidden; }
+.btn-primary::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 32%, rgba(255,240,214,0.5) 50%, transparent 68%);
+  transform: translateX(-130%);
+  animation: seal-sheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes seal-sheen { 0%, 55% { transform: translateX(-130%); } 85%, 100% { transform: translateX(130%); } }
+.route-card { position: relative; overflow: hidden; }
+.route-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+  background: repeating-linear-gradient(180deg, var(--terracotta) 0 9px, #fffaf0 9px 18px, var(--teal) 18px 27px, #fffaf0 27px 36px);
+  opacity: 0.85;
+}
+.route-card .route-rank {
+  width: 34px; height: 34px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff7e8; font-size: 18px;
+  background: radial-gradient(ellipse at 34% 26%, #e0654c, var(--wax) 58%, #7e241b);
+  box-shadow: inset 0 2px 4px rgba(255,220,200,0.55), inset 0 -3px 6px rgba(0,0,0,0.3);
+  transform: rotate(-8deg);
+}
+.hud-plate {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(255,255,255,0.6), transparent 55%),
+    linear-gradient(160deg, rgba(249,239,214,0.97), rgba(236,217,180,0.97));
+  border-top: 4px solid var(--brass);
+}
+#postcard {
+  background:
+    radial-gradient(ellipse at 90% 4%, rgba(169,50,38,0.10), transparent 40%),
+    linear-gradient(160deg, rgba(249,239,214,0.97), rgba(236,217,180,0.97));
+  border-top: 4px solid var(--terracotta);
+}
+.perch-btn { border-top: 3.5px solid #c9a86a; }
+.perch-btn.selected { border-top-color: var(--teal); }
+#btn-loose { box-shadow: 0 12px 30px rgba(126,36,27,0.55), inset 0 3px 6px rgba(255,220,200,0.55),
+  inset 0 -6px 12px rgba(0,0,0,0.35), inset 0 0 0 3px rgba(255,220,200,0.28); }
+.menu-ornament { font-size: 15px; }
+@media (max-width: 900px), (max-aspect-ratio: 4/5) {
+  .panel-menu::after { width: 76px; height: 76px; font-size: 8.5px; top: 10px; right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .btn-primary::after { animation: none; } }
+
+.route-cards > * { flex: none; }
+
+.route-card .route-rank:empty { display: none; }

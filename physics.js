@@ -1,4 +1,4 @@
-// The Dovecote Post v0.4.0 — pure simulation. No DOM, no canvas,
+// The Dovecote Post v0.5.0 — pure simulation. No DOM, no canvas,
 // no Math.random: the same flips always fly the same route.
 //
 // One readable verb: flip a junction perch. Pigeons carrying
@@ -28,7 +28,7 @@
 // hawk or straight into it, waiting out the hawk costs the turns
 // tips price, and seed rescues are bought with yesterday's speed.
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 export const COLOURS = {
   red:   { name: 'poppy-red',  hex: '#c0392b' },
