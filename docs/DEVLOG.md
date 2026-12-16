@@ -1,5 +1,25 @@
 # Devlog — The Dovecote Post
 
+## v0.5.0 — M5 PEAK graphics + menu max-out (2026-12-16)
+
+The village gets its valley. Layered hill ridges, a church spire
+and a turning windmill sit behind the rooftops; the routes stand
+on a cobble plaza with a compass medallion, market stalls under
+striped awnings, dawn lamps, bunting, flower beds, barrels and
+crates. Every surface is authored now: procedural roof shingles,
+lime plaster, coursed stone, walnut planks and grass speckle;
+half-timbered houses with dormers, flower boxes and door awnings;
+the dovecote tower gains a railed balcony and a pigeon
+weathervane. Pigeons are bigger, with iridescent neck bibs, twin
+wing bars, fanned barred tails and wax-sealed satchels; cotes get
+stone footings, pennant strings and tiled roofs; junction arrows
+grow pennant tails; gust chevrons stream sideways so the blow
+reads in motion. The menu is a posted letter — postmark stamp,
+air-mail route cards, sheen-swept wax-seal button — over the live
+village. Fixes: the seed-tin chip refreshes the moment tips bank,
+and birds sharing a perch queue along the crossbar instead of
+stacking.
+
 ## v0.4.0 — M4 depth systems bind (2026-12-16)
 
 The sealed pages open, one at a time, then combined. **Wind**
