@@ -1,5 +1,14 @@
 # Devlog — The Dovecote Post
 
+## v1.0.0 — Release (2026-12-16)
+
+The dawn round is complete. Twelve routes across three acts, flip-and-loose
+routing with wind gusts, a hawk patrol and the seed-and-tips economy binding
+together, a showpiece parchment post-office menu over the live village, and
+solver-certified pars on every route. Release-only bump from the playtested
+v0.5.0 build — no gameplay, feel or UI changes. PEAK scorecard 2.6 average,
+no category below 2; final live playthrough FUN GO (see sprint log).
+
 ## v0.5.0 — M5 PEAK graphics + menu max-out (2026-12-16)
 
 The village gets its valley. Layered hill ridges, a church spire
