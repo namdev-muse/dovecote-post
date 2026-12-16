@@ -1,4 +1,4 @@
-// The Dovecote Post v0.4.0 — bot gates. The solver line must win
+// The Dovecote Post v0.5.0 — bot gates. The solver line must win
 // every route at par; random (seeded, flips + loose), greedy
 // advance, greedy shortest-flip, same-flip-repeat, loose-spam and
 // no-input bots must fail every route. Flips are free, so routes

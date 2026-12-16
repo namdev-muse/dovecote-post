@@ -1,4 +1,4 @@
-// The Dovecote Post v0.4.0 — pure-sim smoke tests: route data
+// The Dovecote Post v0.5.0 — pure-sim smoke tests: route data
 // integrity, flip/loose rules, named denials, wrong-cote bounce,
 // score/rank, and the seeded depth systems (wind/hawk/seed) on
 // synthetic bound routes. Run: node tests/smoke.js
@@ -15,7 +15,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.4.0', VERSION === '0.4.0');
+check('version is 0.5.0', VERSION === '0.5.0');
 check('twelve routes', ROUTES.length === 12);
 check('route ids 1..12', ROUTES.map((r) => r.id).join(',') === '1,2,3,4,5,6,7,8,9,10,11,12');
 

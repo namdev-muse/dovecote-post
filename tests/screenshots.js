@@ -1,4 +1,4 @@
-// The Dovecote Post v0.4.0 — capture the README / scorecard set:
+// The Dovecote Post v0.5.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a flight
 // motion sequence, wrong-cote bounce, complete and game-over.
 // Run: node tests/screenshots.js

@@ -1,4 +1,4 @@
-// The Dovecote Post v0.4.0 — headless render check: menu renders
+// The Dovecote Post v0.5.0 — headless render check: menu renders
 // over the live village, route 1 starts, flips are free, the
 // solver line wins at par, wrong-cote bounce is named, loose-spam
 // loses, locked chips answer, settings toggles apply, no console
@@ -28,7 +28,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await page.evaluate(() => window.__dovecote.info());
-  check('menu renders at v0.4.0', inf.version === '0.4.0' && inf.screen === 'menu');
+  check('menu renders at v0.5.0', inf.version === '0.5.0' && inf.screen === 'menu');
   check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
 
   await page.evaluate(() => window.__dovecote.startLevel(1));
@@ -87,6 +87,8 @@ try {
   inf = await page.evaluate(() => window.__dovecote.info());
   check('complete screen shows', inf.screen === 'complete', inf.screen);
   check('complete screenshot', await game.shot(path.join(SHOTS, 'complete.png')));
+  const seedChip = await page.evaluate(() => document.getElementById('chip-seed').textContent);
+  check('seed tin chip refreshes after banking (M5 fix)', seedChip === `Seed tin: ${inf.seed}` && inf.seed > 0, seedChip);
 
   // Loose-spam loses; game-over screen shows.
   await page.evaluate(() => window.__dovecote.startLevel(2));
