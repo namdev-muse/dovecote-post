@@ -38,7 +38,7 @@ matching-colour cote before the dawn bell runs out.
   Yesterday's speed buys today's rescue; waiting out the hawk costs
   the very turns tips price.
 
-Twelve routes ship in v0.5.0 across three acts — *Dawn over the
+Twelve routes ship in v1.0.0 — the full release — across three acts — *Dawn over the
 village*, *Market bells* and *The bell-tower round* — with sawtooth
 solver-certified pars (5, 6, 6, 7 / 6, 7, 7, 8 / 6, 8, 9, 10 turns,
 budgets par + 3; a rest beat opens each act). Later routes add a

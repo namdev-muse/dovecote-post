@@ -1,4 +1,4 @@
-// The Dovecote Post v0.5.0 — 3D dawn-village pigeon-post routing
+// The Dovecote Post v1.0.0 — 3D dawn-village pigeon-post routing
 // puzzle (Three.js 0.160.0, pinned CDN, no build step).
 // Flip junction perches (free), Loose the flock one hop per turn,
 // deliver every letter to its matching cote before the dawn bell.
