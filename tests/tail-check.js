@@ -1,4 +1,4 @@
-// The Dovecote Post v0.5.0 — tail check: deep links, portrait fit
+// The Dovecote Post v1.0.0 — tail check: deep links, portrait fit
 // and HUD/post-card/perch-bar overflow at the size-sweep
 // viewports. Run: node tests/tail-check.js
 import path from 'node:path';
